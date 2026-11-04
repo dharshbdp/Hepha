@@ -131,6 +131,17 @@ export class SimulationEngine {
   }
 
   /**
+   * Loads a pre-compiled simulation program directly into the engine.
+   */
+  public loadDirectProgram(program: CompiledSimulationProgram): void {
+    this.reset(true)
+    this.program = program
+    for (const diag of program.diagnostics) {
+      this.emit({ type: 'diagnostic', diagnostic: diag })
+    }
+  }
+
+  /**
    * Loads a virtual circuit configuration (components and pin bindings).
    */
   public loadCircuitConfig(circuitConfig: VirtualCircuitConfig): void {
@@ -562,6 +573,18 @@ export class SimulationEngine {
 
       case 'read_ultrasonic': {
         return this.components.getUltrasonicDistanceByPins(expr.trigPin, expr.echoPin)
+      }
+
+      case 'read_pir': {
+        return this.components.isPirMotionDetectedByPin(expr.pin) ? 1 : 0
+      }
+
+      case 'read_ldr': {
+        return this.components.getLdrMetricByPin(expr.pin, expr.mode)
+      }
+
+      case 'read_dht': {
+        return this.components.getDhtMetricByPin(expr.pin, expr.model, expr.metric)
       }
 
       case 'binary_op': {

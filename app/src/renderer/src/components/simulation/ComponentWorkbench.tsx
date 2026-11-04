@@ -1,10 +1,11 @@
 /**
  * ComponentWorkbench — Virtual Hardware Scene & Interactive Peripherals
  * Renders real stateful component models (LED, Button, Potentiometer,
- * Digital Sensor, Analog Sensor, Ultrasonic Sensor) on a virtual breadboard.
+ * Ultrasonic, PIR Motion, LDR Light, DHT11/DHT22, Digital Sensor, Analog Sensor)
+ * on a virtual breadboard.
  */
 
-import React from 'react'
+import React, { useState } from 'react'
 import type {
   VirtualComponentConfig,
   VirtualLedConfig,
@@ -13,6 +14,10 @@ import type {
   VirtualDigitalSensorConfig,
   VirtualAnalogSensorConfig,
   VirtualUltrasonicConfig,
+  VirtualPirConfig,
+  VirtualLdrConfig,
+  VirtualDhtConfig,
+  DhtModel,
   ButtonPullMode
 } from '@simulator'
 import type { SimulationEngine } from '@simulator'
@@ -102,8 +107,7 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
             </div>
             <h4>Workbench is Empty</h4>
             <p>
-              Add virtual LEDs, buttons, potentiometers, or ultrasonic sensors to interact with your
-              code.
+              Add virtual LEDs, buttons, potentiometers, ultrasonic sensors, or PIR/LDR/DHT sensors to interact with your code.
             </p>
             <button
               type="button"
@@ -149,6 +153,51 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                   />
                 )
 
+              case 'ultrasonic':
+                return (
+                  <UltrasonicCard
+                    key={comp.id}
+                    config={comp as VirtualUltrasonicConfig}
+                    engine={engine}
+                    onTrigPinChange={(trigPin) => onUpdateComponent({ ...comp, trigPin })}
+                    onEchoPinChange={(echoPin) => onUpdateComponent({ ...comp, echoPin })}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
+              case 'pir':
+                return (
+                  <PirCard
+                    key={comp.id}
+                    config={comp as VirtualPirConfig}
+                    engine={engine}
+                    onPinChange={(pin) => onUpdateComponent({ ...comp, pin })}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
+              case 'ldr':
+                return (
+                  <LdrCard
+                    key={comp.id}
+                    config={comp as VirtualLdrConfig}
+                    engine={engine}
+                    onPinChange={(pin) => onUpdateComponent({ ...comp, pin })}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
+              case 'dht':
+                return (
+                  <DhtCard
+                    key={comp.id}
+                    config={comp as VirtualDhtConfig}
+                    engine={engine}
+                    onUpdate={(updated) => onUpdateComponent(updated)}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
               case 'digital_sensor':
                 return (
                   <DigitalSensorCard
@@ -167,18 +216,6 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                     config={comp as VirtualAnalogSensorConfig}
                     engine={engine}
                     onPinChange={(pin) => onUpdateComponent({ ...comp, pin })}
-                    onRemove={() => onRemoveComponent(comp.id)}
-                  />
-                )
-
-              case 'ultrasonic':
-                return (
-                  <UltrasonicCard
-                    key={comp.id}
-                    config={comp as VirtualUltrasonicConfig}
-                    engine={engine}
-                    onTrigPinChange={(trigPin) => onUpdateComponent({ ...comp, trigPin })}
-                    onEchoPinChange={(echoPin) => onUpdateComponent({ ...comp, echoPin })}
                     onRemove={() => onRemoveComponent(comp.id)}
                   />
                 )
@@ -263,7 +300,52 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                   <div className="sim-lib-icon sim-icon-us" />
                   <div className="sim-lib-text">
                     <strong>Ultrasonic Distance Sensor</strong>
-                    <span>HC-SR04 sonar rangefinder (2 - 400cm)</span>
+                    <span>HC-SR04 sonar rangefinder (2 - 400cm, pulse timing)</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="sim-lib-btn"
+                  onClick={() => {
+                    onAddComponent('pir')
+                    setIsAddModalOpen(false)
+                  }}
+                >
+                  <div className="sim-lib-icon sim-icon-pir" />
+                  <div className="sim-lib-text">
+                    <strong>PIR Motion Sensor</strong>
+                    <span>Infrared motion trigger with hold timer and retrigger modes</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="sim-lib-btn"
+                  onClick={() => {
+                    onAddComponent('ldr')
+                    setIsAddModalOpen(false)
+                  }}
+                >
+                  <div className="sim-lib-icon sim-icon-ldr" />
+                  <div className="sim-lib-text">
+                    <strong>LDR Ambient Light Sensor</strong>
+                    <span>Photoresistor with calibrated lux-to-ADC voltage curve</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="sim-lib-btn"
+                  onClick={() => {
+                    onAddComponent('dht')
+                    setIsAddModalOpen(false)
+                  }}
+                >
+                  <div className="sim-lib-icon sim-icon-dht" />
+                  <div className="sim-lib-text">
+                    <strong>DHT11 / DHT22 Sensor</strong>
+                    <span>Digital temperature (°C / °F) and relative humidity (% RH)</span>
                   </div>
                 </button>
 
@@ -293,7 +375,7 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                   <div className="sim-lib-icon sim-icon-as" />
                   <div className="sim-lib-text">
                     <strong>Generic Analog Sensor</strong>
-                    <span>Variable 0-1023 voltage source (LDR/MQ2)</span>
+                    <span>Variable 0-1023 voltage source</span>
                   </div>
                 </button>
               </div>
@@ -631,6 +713,429 @@ const PotentiometerCard: React.FC<PotentiometerCardProps> = ({
   )
 }
 
+interface UltrasonicCardProps {
+  config: VirtualUltrasonicConfig
+  engine: SimulationEngine
+  onTrigPinChange: (pin: string) => void
+  onEchoPinChange: (pin: string) => void
+  onRemove: () => void
+}
+
+const UltrasonicCard: React.FC<UltrasonicCardProps> = ({
+  config,
+  engine,
+  onTrigPinChange,
+  onEchoPinChange,
+  onRemove
+}) => {
+  const distance = engine.components.getUltrasonicDistance(config.id)
+  const echoUs = engine.components.getUltrasonicEchoDurationUs(distance)
+
+  return (
+    <div className="sim-card sim-card-us">
+      <div className="sim-card-header">
+        <div className="sim-card-badge">HC-SR04</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Sensor"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        <div className="sim-us-display">
+          <div className="sim-us-eyes" aria-hidden="true">
+            <div className="sim-us-eye trig" title="Transmitter (TRIG)" />
+            <div className="sim-us-eye echo" title="Receiver (ECHO)" />
+          </div>
+          <div className="sim-sensor-dual-readout">
+            <div className="sim-us-dist-readout">
+              <strong>{distance}</strong> cm
+            </div>
+            <div className="sim-sensor-subtext">{echoUs} µs echo</div>
+          </div>
+        </div>
+
+        <input
+          type="range"
+          min="2"
+          max="400"
+          step="1"
+          value={distance}
+          onChange={(e) =>
+            engine.components.setUltrasonicDistance(config.id, parseInt(e.target.value, 10))
+          }
+          className="sim-slider"
+          title="Adjust distance between 2cm and 400cm"
+        />
+
+        <div className="sim-card-control-dual">
+          <div className="sim-card-control">
+            <label htmlFor={`trig-select-${config.id}`}>Trig</label>
+            <select
+              id={`trig-select-${config.id}`}
+              value={config.trigPin}
+              onChange={(e) => onTrigPinChange(e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sim-card-control">
+            <label htmlFor={`echo-select-${config.id}`}>Echo</label>
+            <select
+              id={`echo-select-${config.id}`}
+              value={config.echoPin}
+              onChange={(e) => onEchoPinChange(e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface PirCardProps {
+  config: VirtualPirConfig
+  engine: SimulationEngine
+  onPinChange: (pin: string) => void
+  onRemove: () => void
+}
+
+const PirCard: React.FC<PirCardProps> = ({ config, engine, onPinChange, onRemove }) => {
+  const isMotion = engine.components.isPirMotionDetected(config.id)
+  const [isLocked, setIsLocked] = useState(false)
+
+  const handleTriggerPulse = (): void => {
+    if (isLocked) return
+    engine.components.triggerPirMotionPulse(config.id, config.holdTimeMs || 3000)
+  }
+
+  const handleToggleLock = (): void => {
+    const next = !isLocked
+    setIsLocked(next)
+    engine.components.setPirMotion(config.id, next)
+  }
+
+  return (
+    <div className={`sim-card sim-card-pir ${isMotion ? 'active' : ''}`}>
+      <div className="sim-card-header">
+        <div className="sim-card-badge">PIR MOTION</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Sensor"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        <div className="sim-pir-visual">
+          <div className={`sim-pir-lens ${isMotion ? 'detected' : ''}`} aria-hidden="true">
+            <div className="sim-pir-grid" />
+          </div>
+          <div className="sim-btn-state-row">
+            <span className={`sim-state-indicator ${isMotion ? 'active' : ''}`}>
+              {isMotion ? '● MOTION DETECTED' : '○ IDLE / CLEAR'}
+            </span>
+            <span className="sim-elec-tag">{isMotion ? '5.0V (HIGH)' : '0.0V (LOW)'}</span>
+          </div>
+        </div>
+
+        <div className="sim-btn-presets">
+          <button
+            type="button"
+            className="sim-preset-btn sim-btn-pulse"
+            onClick={handleTriggerPulse}
+            disabled={isLocked}
+            title="Simulate object moving across sensor beam for 3 seconds"
+          >
+            Trigger Motion Pulse (3s)
+          </button>
+          <button
+            type="button"
+            className={`sim-latch-toggle-btn ${isLocked ? 'latched' : ''}`}
+            onClick={handleToggleLock}
+            title="Lock sensor permanently in motion detected state"
+          >
+            {isLocked ? 'Lock [ON]' : 'Hold [OFF]'}
+          </button>
+        </div>
+
+        <div className="sim-card-control">
+          <label htmlFor={`pin-select-${config.id}`}>Digital Pin</label>
+          <select
+            id={`pin-select-${config.id}`}
+            value={config.pin}
+            onChange={(e) => onPinChange(e.target.value)}
+          >
+            {DIGITAL_PIN_OPTIONS.map((p) => (
+              <option key={p} value={p}>
+                D{p}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface LdrCardProps {
+  config: VirtualLdrConfig
+  engine: SimulationEngine
+  onPinChange: (pin: string) => void
+  onRemove: () => void
+}
+
+const LdrCard: React.FC<LdrCardProps> = ({ config, engine, onPinChange, onRemove }) => {
+  const ldrState = engine.components.getLdrState(config.id)
+
+  const handleLuxChange = (lux: number): void => {
+    engine.components.setLdrLux(config.id, lux)
+  }
+
+  return (
+    <div className="sim-card sim-card-ldr">
+      <div className="sim-card-header">
+        <div className="sim-card-badge">LDR LIGHT</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Sensor"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        <div className="sim-pot-meter">
+          <div className="sim-pot-readout">
+            <div className="sim-pot-primary">
+              <span className="sim-pot-val">{ldrState.lux} Lux</span>
+              <span className="sim-pot-raw-label">({ldrState.adc} ADC)</span>
+            </div>
+            <div className="sim-pot-secondary">
+              <span className="sim-pot-voltage">{ldrState.voltage.toFixed(2)}V</span>
+              <span className="sim-pot-percent">{ldrState.percentage}%</span>
+            </div>
+          </div>
+
+          <input
+            type="range"
+            min="0"
+            max="1000"
+            step="5"
+            value={ldrState.lux}
+            onChange={(e) => handleLuxChange(parseInt(e.target.value, 10))}
+            className="sim-slider"
+            title={`Adjust ambient illuminance: ${ldrState.lux} Lux`}
+          />
+
+          <div className="sim-pot-presets">
+            <button
+              type="button"
+              className="sim-preset-btn"
+              onClick={() => handleLuxChange(10)}
+              title="Dark room / Night (10 Lux)"
+            >
+              Dark (10lx)
+            </button>
+            <button
+              type="button"
+              className="sim-preset-btn"
+              onClick={() => handleLuxChange(300)}
+              title="Typical indoor room (300 Lux)"
+            >
+              Room (300lx)
+            </button>
+            <button
+              type="button"
+              className="sim-preset-btn"
+              onClick={() => handleLuxChange(700)}
+              title="Bright desk lamp (700 Lux)"
+            >
+              Desk (700lx)
+            </button>
+            <button
+              type="button"
+              className="sim-preset-btn"
+              onClick={() => handleLuxChange(1000)}
+              title="Direct sunlight (1000 Lux)"
+            >
+              Sun (1000lx)
+            </button>
+          </div>
+        </div>
+
+        <div className="sim-card-control">
+          <label htmlFor={`pin-select-${config.id}`}>Analog Pin</label>
+          <select
+            id={`pin-select-${config.id}`}
+            value={config.pin}
+            onChange={(e) => onPinChange(e.target.value)}
+          >
+            {ANALOG_PIN_OPTIONS.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface DhtCardProps {
+  config: VirtualDhtConfig
+  engine: SimulationEngine
+  onUpdate: (updated: VirtualDhtConfig) => void
+  onRemove: () => void
+}
+
+const DhtCard: React.FC<DhtCardProps> = ({ config, engine, onUpdate, onRemove }) => {
+  const dhtState = engine.components.getDhtState(config.id)
+  const isDht11 = dhtState.model === 'DHT11'
+
+  const minTemp = isDht11 ? 0 : -40
+  const maxTemp = isDht11 ? 50 : 80
+  const minHum = isDht11 ? 20 : 0
+  const maxHum = isDht11 ? 90 : 100
+
+  const handleModelChange = (model: DhtModel): void => {
+    const updated: VirtualDhtConfig = { ...config, model }
+    onUpdate(updated)
+    engine.components.setDhtValues(config.id, dhtState.temperatureC, dhtState.humidityPercent, model)
+  }
+
+  const handleTempChange = (temp: number): void => {
+    engine.components.setDhtValues(config.id, temp, dhtState.humidityPercent)
+    onUpdate({ ...config, temperatureC: temp })
+  }
+
+  const handleHumChange = (hum: number): void => {
+    engine.components.setDhtValues(config.id, dhtState.temperatureC, hum)
+    onUpdate({ ...config, humidityPercent: hum })
+  }
+
+  const handlePinChange = (pin: string): void => {
+    const updated: VirtualDhtConfig = { ...config, pin }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+  }
+
+  return (
+    <div className="sim-card sim-card-dht">
+      <div className="sim-card-header">
+        <div className="sim-card-badge">{dhtState.model}</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Sensor"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        {/* Temperature Section */}
+        <div className="sim-dht-section">
+          <div className="sim-pot-readout">
+            <span className="sim-sensor-label">TEMPERATURE</span>
+            <div className="sim-pot-primary">
+              <span className="sim-pot-val">{dhtState.temperatureC}°C</span>
+              <span className="sim-pot-raw-label">/ {dhtState.temperatureF}°F</span>
+            </div>
+          </div>
+          <input
+            type="range"
+            min={minTemp}
+            max={maxTemp}
+            step="1"
+            value={dhtState.temperatureC}
+            onChange={(e) => handleTempChange(parseInt(e.target.value, 10))}
+            className="sim-slider"
+            title={`Temperature: ${dhtState.temperatureC}°C`}
+          />
+        </div>
+
+        {/* Humidity Section */}
+        <div className="sim-dht-section">
+          <div className="sim-pot-readout">
+            <span className="sim-sensor-label">HUMIDITY</span>
+            <span className="sim-pot-val">{dhtState.humidityPercent}% RH</span>
+          </div>
+          <input
+            type="range"
+            min={minHum}
+            max={maxHum}
+            step="1"
+            value={dhtState.humidityPercent}
+            onChange={(e) => handleHumChange(parseInt(e.target.value, 10))}
+            className="sim-slider"
+            title={`Humidity: ${dhtState.humidityPercent}% RH`}
+          />
+        </div>
+
+        <div className="sim-card-control-dual">
+          <div className="sim-card-control">
+            <label htmlFor={`model-select-${config.id}`}>Model</label>
+            <select
+              id={`model-select-${config.id}`}
+              value={dhtState.model}
+              onChange={(e) => handleModelChange(e.target.value as DhtModel)}
+            >
+              <option value="DHT11">DHT11</option>
+              <option value="DHT22">DHT22</option>
+            </select>
+          </div>
+
+          <div className="sim-card-control">
+            <label htmlFor={`pin-select-${config.id}`}>Data Pin</label>
+            <select
+              id={`pin-select-${config.id}`}
+              value={config.pin}
+              onChange={(e) => handlePinChange(e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 interface DigitalSensorCardProps {
   config: VirtualDigitalSensorConfig
   engine: SimulationEngine
@@ -755,99 +1260,6 @@ const AnalogSensorCard: React.FC<AnalogSensorCardProps> = ({
               </option>
             ))}
           </select>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-interface UltrasonicCardProps {
-  config: VirtualUltrasonicConfig
-  engine: SimulationEngine
-  onTrigPinChange: (pin: string) => void
-  onEchoPinChange: (pin: string) => void
-  onRemove: () => void
-}
-
-const UltrasonicCard: React.FC<UltrasonicCardProps> = ({
-  config,
-  engine,
-  onTrigPinChange,
-  onEchoPinChange,
-  onRemove
-}) => {
-  const distance = engine.components.getUltrasonicDistance(config.id)
-
-  return (
-    <div className="sim-card sim-card-us">
-      <div className="sim-card-header">
-        <div className="sim-card-badge">SONAR</div>
-        <div className="sim-card-title">{config.name}</div>
-        <button
-          type="button"
-          className="sim-card-remove"
-          onClick={onRemove}
-          title="Remove Sensor"
-          aria-label={`Remove ${config.name}`}
-        >
-          &times;
-        </button>
-      </div>
-
-      <div className="sim-card-body">
-        <div className="sim-us-display">
-          <div className="sim-us-eyes" aria-hidden="true">
-            <div className="sim-us-eye trig" title="Transmitter" />
-            <div className="sim-us-eye echo" title="Receiver" />
-          </div>
-          <div className="sim-us-dist-readout">
-            <strong>{distance}</strong> cm
-          </div>
-        </div>
-
-        <input
-          type="range"
-          min="2"
-          max="400"
-          step="1"
-          value={distance}
-          onChange={(e) =>
-            engine.components.setUltrasonicDistance(config.id, parseInt(e.target.value, 10))
-          }
-          className="sim-slider"
-          title="Adjust distance between 2cm and 400cm"
-        />
-
-        <div className="sim-card-control-dual">
-          <div className="sim-card-control">
-            <label htmlFor={`trig-select-${config.id}`}>Trig</label>
-            <select
-              id={`trig-select-${config.id}`}
-              value={config.trigPin}
-              onChange={(e) => onTrigPinChange(e.target.value)}
-            >
-              {DIGITAL_PIN_OPTIONS.map((p) => (
-                <option key={p} value={p}>
-                  D{p}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sim-card-control">
-            <label htmlFor={`echo-select-${config.id}`}>Echo</label>
-            <select
-              id={`echo-select-${config.id}`}
-              value={config.echoPin}
-              onChange={(e) => onEchoPinChange(e.target.value)}
-            >
-              {DIGITAL_PIN_OPTIONS.map((p) => (
-                <option key={p} value={p}>
-                  D{p}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
       </div>
     </div>

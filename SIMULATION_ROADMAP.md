@@ -43,8 +43,8 @@ The simulation subsystem evolves along two architectural axes:
 | :--- | :--- | :---: | :--- |
 | **v0.1** | LED Simulation & Core Runtime | **Completed** | Virtual board, GPIO registers, run/pause/step controls, virtual LED |
 | **v0.2** | Interactive Inputs & Stateful Hardware | **Completed** | Push buttons (pull-up/down), 10-bit ADC potentiometer, dynamic inspector |
-| **v0.3** | Environmental & Complex Sensors | **Next** | Ultrasonic (HC-SR04), PIR motion, DHT11/22, LDR light sensor |
-| **v0.4** | Actuators, Sound & Color | Planned | Servo motor, DC motor, Piezo buzzer, RGB LED, Relay |
+| **v0.3** | Environmental & Complex Sensors | **Completed** | Ultrasonic (HC-SR04), PIR motion, DHT11/22, LDR light sensor |
+| **v0.4** | Actuators, Sound & Color | **Next** | Servo motor, DC motor, Piezo buzzer, RGB LED, Relay |
 | **v0.5** | Virtual Breadboard & Circuit Wiring | Planned | 2D canvas, drag-and-drop, wiring netlist, auto-pin mapping |
 | **v0.6** | Electrical Validation & Diagnostics | Planned | Short circuits, missing grounds, reverse polarity, LED resistor checks |
 | **v0.7** | Protocols, Buses & Interrupts | Planned | I2C, SPI, UART, PWM duty cycles, external and timer interrupts |
@@ -67,21 +67,20 @@ The foundation of the simulator. Rather than decorative animations, every compon
 - **Push Button**: Interactive momentary and latching push button supporting external pull-down (active-HIGH), external pull-up (active-LOW), and internal pull-up modes. Dynamically alters executing Blockly programs.
 - **Potentiometer**: 10-bit analog potentiometer with responsive slider, 0–1023 ADC clamping, linear 5V ADC-to-voltage conversion, and direct feedback into simulated `analogRead()` instructions.
 
-#### Upcoming Sensors (v0.3)
-Add each component with comprehensive unit tests and electrical state representations:
+#### Implemented Sensors (v0.3)
 - **Ultrasonic Sensor (HC-SR04)**:
   - Adjustable obstacle distance slider (2 cm to 400 cm).
-  - Accurate trigger pulse timing and echo pulse duration calculation based on speed of sound ($t = \frac{2d}{340\,\text{m/s}}$).
-  - Compatible with `pulseIn()` Blockly blocks.
+  - Accurate trigger pulse timing and echo pulse duration calculation based on speed of sound ($t = d \times 58.2\,\mu\text{s}$).
+  - Full execution support for `sensor_ultrasonic` Blockly blocks.
 - **PIR Motion Sensor**:
-  - Interactive motion toggle button with simulated trigger hold and cooldown timers.
-  - Active-HIGH digital input signal to assigned pin.
+  - Interactive motion toggle button with simulated trigger hold pulse timer (3s) and persistent hold lock.
+  - Active-HIGH (5V) digital input signal driving assigned digital pins and `sensor_pir` blocks.
 - **DHT11 / DHT22 Sensor**:
-  - Dual sliders for temperature (-40°C to 80°C) and relative humidity (0% to 100%).
-  - Single-wire custom digital protocol emulation or synthetic block register read.
+  - Dual sliders for temperature (-40°C to 80°C) and relative humidity (0% to 100% RH) with model selector (`DHT11` vs `DHT22`).
+  - Metric reads for `TEMP_C`, `TEMP_F` ($F = (C \times 9/5) + 32$), and `HUMIDITY` through `sensor_dht` blocks.
 - **LDR (Light Dependent Resistor)**:
-  - Ambient lux slider mapped to analog voltage divider calculation.
-  - Output to configured analog pin (A0–A5).
+  - Ambient lux slider (0 - 1000 Lux) with preset buttons (Dark, Room, Desk, Sun).
+  - Physically modeled GL5528 photocell with 10k pull-down voltage divider formula feeding ADC (0-1023) and percentage (0-100%) to `sensor_light_ldr` blocks.
 
 #### Upcoming Actuators & Outputs (v0.4)
 - **Servo Motor**: Simulated shaft angle (0° to 180°) dynamically responding to PWM pulse widths (544 µs – 2400 µs).
@@ -186,3 +185,4 @@ Bridging visual logic with real compiled firmware execution.
 2. **Sandboxed Execution**: Virtual hardware and simulation state run in an isolated execution sandbox, completely separated from physical COM port handlers and real flashing toolchains.
 3. **No Decorative Placeholders**: Every UI element must be backed by true simulation logic or electrical rules. If a component is displayed, its state must affect or be affected by program execution.
 4. **Deterministic & Testable**: Simulation behavior must be 100% reproducible across test runs, independent of operating system or host CPU performance.
+

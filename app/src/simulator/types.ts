@@ -34,7 +34,15 @@ export interface BoardCapabilities {
 // -------------------------------------------------------------------------
 
 export type VirtualComponentType =
-  'led' | 'button' | 'potentiometer' | 'digital_sensor' | 'analog_sensor' | 'ultrasonic'
+  | 'led'
+  | 'button'
+  | 'potentiometer'
+  | 'ultrasonic'
+  | 'pir'
+  | 'ldr'
+  | 'dht'
+  | 'digital_sensor'
+  | 'analog_sensor'
 
 export interface BaseVirtualComponentConfig {
   id: string
@@ -87,6 +95,31 @@ export interface VirtualUltrasonicConfig extends BaseVirtualComponentConfig {
   distanceCm?: number // 2 - 400 cm
 }
 
+export interface VirtualPirConfig extends BaseVirtualComponentConfig {
+  type: 'pir'
+  pin: string
+  motionDetected?: boolean
+  holdTimeMs?: number // how long motion stays asserted (default 3000ms)
+}
+
+export interface VirtualLdrConfig extends BaseVirtualComponentConfig {
+  type: 'ldr'
+  pin: string
+  lux?: number // 0 - 1000 lux (default 300)
+  pullDownResistorOhms?: number // default 10000 (10k)
+}
+
+export type DhtModel = 'DHT11' | 'DHT22'
+export type DhtMetric = 'TEMP_C' | 'TEMP_F' | 'HUMIDITY'
+
+export interface VirtualDhtConfig extends BaseVirtualComponentConfig {
+  type: 'dht'
+  pin: string
+  model: DhtModel
+  temperatureC: number
+  humidityPercent: number
+}
+
 export type VirtualComponentConfig =
   | VirtualLedConfig
   | VirtualButtonConfig
@@ -94,6 +127,9 @@ export type VirtualComponentConfig =
   | VirtualDigitalSensorConfig
   | VirtualAnalogSensorConfig
   | VirtualUltrasonicConfig
+  | VirtualPirConfig
+  | VirtualLdrConfig
+  | VirtualDhtConfig
 
 export interface VirtualCircuitConfig {
   boardId: string
@@ -131,6 +167,9 @@ export type Expr =
   | { type: 'read_millis' }
   | { type: 'read_micros' }
   | { type: 'read_ultrasonic'; trigPin: string; echoPin: string }
+  | { type: 'read_pir'; pin: string }
+  | { type: 'read_ldr'; pin: string; mode: 'RAW' | 'PERCENT' }
+  | { type: 'read_dht'; pin: string; model: DhtModel; metric: DhtMetric }
 
 export type Instruction =
   | { op: 'PIN_MODE'; pin: string; mode: PinMode; blockId?: string }

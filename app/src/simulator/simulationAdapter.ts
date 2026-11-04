@@ -11,7 +11,9 @@ import type {
   Expr,
   BinaryOp,
   SimulationDiagnostic,
-  PinMode
+  PinMode,
+  DhtModel,
+  DhtMetric
 } from './types'
 import type { VirtualBoard } from './virtualBoard'
 
@@ -441,29 +443,23 @@ export class SimulationAdapter {
 
       // 9. LDR Ambient Light Sensor
       case 'sensor_light_ldr': {
-        const pin = String(block.fields?.PIN ?? 'A0')
-        const mode = String(block.fields?.MODE ?? 'RAW')
-        const rawExpr: Expr = { type: 'read_analog_pin', pin }
-        if (mode === 'PERCENT') {
-          return {
-            type: 'binary_op',
-            op: 'DIVIDE',
-            left: {
-              type: 'binary_op',
-              op: 'MULTIPLY',
-              left: rawExpr,
-              right: { type: 'literal_number', value: 100 }
-            },
-            right: { type: 'literal_number', value: 1023 }
-          }
-        }
-        return rawExpr
+        const pin = String(block.fields?.PIN ?? 'A0');
+        const mode = (String(block.fields?.MODE ?? 'RAW') as 'RAW' | 'PERCENT');
+        return { type: 'read_ldr', pin, mode };
       }
 
       // 10. PIR Motion Sensor
       case 'sensor_pir': {
-        const pin = String(block.fields?.PIN ?? '2')
-        return { type: 'read_digital_pin', pin }
+        const pin = String(block.fields?.PIN ?? '2');
+        return { type: 'read_pir', pin };
+      }
+
+      // 10b. DHT11 / DHT22 Sensor
+      case 'sensor_dht': {
+        const pin = String(block.fields?.PIN ?? '2');
+        const model = (String(block.fields?.MODEL ?? 'DHT11') as DhtModel);
+        const metric = (String(block.fields?.METRIC ?? 'TEMP_C') as DhtMetric);
+        return { type: 'read_dht', pin, model, metric };
       }
 
       // 11. MQ-2 Gas Read

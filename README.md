@@ -77,8 +77,8 @@ See [ROADMAP.md](./ROADMAP.md) for detailed tasks and architecture breakdown.
 
 - **v0.1**: LED Simulation & Core Runtime (Completed)
 - **v0.2**: Interactive Inputs & Stateful Virtual Hardware (Completed)
-- **v0.3**: Environmental & Complex Sensors (Next)
-- **v0.4**: Actuators, Sound & Color (Planned)
+- **v0.3**: Environmental & Complex Sensors (Completed)
+- **v0.4**: Actuators, Sound & Color (Next)
 - **v0.5**: Virtual Breadboard & Circuit Wiring (Planned)
 - **v0.6**: Electrical Validation & Circuit Diagnostics (Planned)
 - **v0.7**: Protocols, Buses & Interrupts (Planned)

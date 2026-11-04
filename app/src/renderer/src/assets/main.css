@@ -5826,3 +5826,90 @@ body.cf-resizing iframe {
   color: var(--text-muted);
 }
 
+
+
+/* Sensor UI Extensions: PIR, LDR, DHT, Ultrasonic */
+.sim-sensor-dual-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.sim-sensor-subtext {
+  font-size: 9.5px;
+  font-family: monospace;
+  color: var(--text-muted);
+}
+
+.sim-sensor-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.sim-pir-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.sim-pir-lens {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #e4e4e7, #71717a 70%, #3f3f46);
+  border: 2px solid #52525b;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transition: all 0.2s ease;
+}
+
+.sim-pir-lens.detected {
+  border-color: #22c55e;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
+  background: radial-gradient(circle at 40% 40%, #dcfce7, #86efac 60%, #16a34a);
+}
+
+.sim-pir-grid {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px dashed rgba(0, 0, 0, 0.2);
+}
+
+.sim-btn-presets {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.sim-btn-pulse {
+  flex: 2;
+  font-size: 9.5px;
+  padding: 3px 6px;
+}
+
+.sim-dht-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sim-icon-pir {
+  background: radial-gradient(circle, #71717a, #27272a);
+}
+
+.sim-icon-ldr {
+  background: radial-gradient(circle, #fef08a, #ca8a04);
+}
+
+.sim-icon-dht {
+  background: linear-gradient(135deg, #38bdf8, #818cf8);
+}

@@ -223,6 +223,36 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
           currentValue: 300
         }
         break
+      case 'pir':
+        newComp = {
+          id: `pir_${Date.now()}`,
+          type: 'pir',
+          name: `PIR Motion ${count}`,
+          pin: '2',
+          motionDetected: false,
+          holdTimeMs: 3000
+        }
+        break
+      case 'ldr':
+        newComp = {
+          id: `ldr_${Date.now()}`,
+          type: 'ldr',
+          name: `LDR Light ${count}`,
+          pin: 'A0',
+          lux: 300
+        }
+        break
+      case 'dht':
+        newComp = {
+          id: `dht_${Date.now()}`,
+          type: 'dht',
+          name: `DHT11 Sensor ${count}`,
+          pin: '4',
+          model: 'DHT11',
+          temperatureC: 24,
+          humidityPercent: 50
+        }
+        break
     }
 
     const updated = [...components, newComp]

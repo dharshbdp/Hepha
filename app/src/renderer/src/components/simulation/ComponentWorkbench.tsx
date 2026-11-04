@@ -12,7 +12,8 @@ import type {
   VirtualPotentiometerConfig,
   VirtualDigitalSensorConfig,
   VirtualAnalogSensorConfig,
-  VirtualUltrasonicConfig
+  VirtualUltrasonicConfig,
+  ButtonPullMode
 } from '@simulator'
 import type { SimulationEngine } from '@simulator'
 
@@ -132,7 +133,7 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                     key={comp.id}
                     config={comp as VirtualButtonConfig}
                     engine={engine}
-                    onPinChange={(pin) => onUpdateComponent({ ...comp, pin })}
+                    onUpdate={(updated) => onUpdateComponent(updated)}
                     onRemove={() => onRemoveComponent(comp.id)}
                   />
                 )
@@ -143,7 +144,7 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                     key={comp.id}
                     config={comp as VirtualPotentiometerConfig}
                     engine={engine}
-                    onPinChange={(pin) => onUpdateComponent({ ...comp, pin })}
+                    onUpdate={(updated) => onUpdateComponent(updated)}
                     onRemove={() => onRemoveComponent(comp.id)}
                   />
                 )
@@ -232,7 +233,7 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                   <div className="sim-lib-icon sim-icon-btn" />
                   <div className="sim-lib-text">
                     <strong>Push Button</strong>
-                    <span>Tactile digital input with pull-up resistor</span>
+                    <span>Tactile digital input (Pull-up, Pull-down, or Internal Pull-up)</span>
                   </div>
                 </button>
 
@@ -247,7 +248,7 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                   <div className="sim-lib-icon sim-icon-pot" />
                   <div className="sim-lib-text">
                     <strong>Potentiometer</strong>
-                    <span>Rotary 10-bit analog voltage divider</span>
+                    <span>10-bit analog voltage divider (0 - 1023 ADC / 0.00V - 5.00V)</span>
                   </div>
                 </button>
 
@@ -325,7 +326,13 @@ const LedCard: React.FC<LedCardProps> = ({ config, engine, onPinChange, onRemove
       <div className="sim-card-header">
         <div className="sim-card-badge">LED</div>
         <div className="sim-card-title">{config.name}</div>
-        <button type="button" className="sim-card-remove" onClick={onRemove} title="Remove LED">
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove LED"
+          aria-label={`Remove ${config.name}`}
+        >
           &times;
         </button>
       </div>
@@ -369,31 +376,66 @@ const LedCard: React.FC<LedCardProps> = ({ config, engine, onPinChange, onRemove
 interface ButtonCardProps {
   config: VirtualButtonConfig
   engine: SimulationEngine
-  onPinChange: (pin: string) => void
+  onUpdate: (updated: VirtualButtonConfig) => void
   onRemove: () => void
 }
 
-const ButtonCard: React.FC<ButtonCardProps> = ({ config, engine, onPinChange, onRemove }) => {
+const ButtonCard: React.FC<ButtonCardProps> = ({ config, engine, onUpdate, onRemove }) => {
   const isPressed = engine.components.isButtonPressed(config.id)
-
-  const handleToggle = (): void => {
-    engine.components.setButtonPressed(config.id, !isPressed)
-  }
+  const isLatched = Boolean(config.isLatched)
+  const pullMode: ButtonPullMode =
+    config.pullMode ?? (config.activeLow === false ? 'pulldown' : 'pullup')
+  const eleState = engine.components.getButtonElectricalState(config.id)
 
   const handleMouseDown = (): void => {
+    if (isLatched) return
     engine.components.setButtonPressed(config.id, true)
   }
 
   const handleMouseUp = (): void => {
+    if (isLatched) return
     engine.components.setButtonPressed(config.id, false)
   }
+
+  const handleToggleLatch = (): void => {
+    const nextLatch = !isLatched
+    const updated: VirtualButtonConfig = { ...config, isLatched: nextLatch }
+    onUpdate(updated)
+    engine.components.setButtonPressed(config.id, nextLatch)
+  }
+
+  const handlePullModeChange = (newMode: ButtonPullMode): void => {
+    const updated: VirtualButtonConfig = {
+      ...config,
+      pullMode: newMode,
+      activeLow: newMode !== 'pulldown'
+    }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+    engine.components.setButtonPressed(config.id, isLatched ? true : isPressed)
+  }
+
+  const handlePinChange = (pin: string): void => {
+    const updated: VirtualButtonConfig = { ...config, pin }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+  }
+
+  const voltageStr = eleState.voltage.toFixed(1)
+  const levelStr = eleState.digitalValue === 1 ? 'HIGH' : 'LOW'
 
   return (
     <div className={`sim-card sim-card-btn ${isPressed ? 'pressed' : ''}`}>
       <div className="sim-card-header">
         <div className="sim-card-badge">BUTTON</div>
         <div className="sim-card-title">{config.name}</div>
-        <button type="button" className="sim-card-remove" onClick={onRemove} title="Remove Button">
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Button"
+          aria-label={`Remove ${config.name}`}
+        >
           &times;
         </button>
       </div>
@@ -402,33 +444,70 @@ const ButtonCard: React.FC<ButtonCardProps> = ({ config, engine, onPinChange, on
         <div className="sim-btn-container">
           <button
             type="button"
-            className={`sim-push-button ${isPressed ? 'active' : ''}`}
+            className={`sim-push-button ${isPressed ? 'active' : ''} ${isLatched ? 'latched' : ''}`}
             onMouseDown={handleMouseDown}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseUp}
-            onClick={handleToggle}
-            title="Click to toggle or hold to press"
+            onTouchStart={handleMouseDown}
+            onTouchEnd={handleMouseUp}
+            title={
+              isLatched
+                ? 'Button is latched ON. Click Unlock to release.'
+                : 'Press and hold to push button'
+            }
           >
             <div className="sim-btn-cap" />
           </button>
-          <div className="sim-btn-status-text">
-            {isPressed ? 'PRESSED (LOW)' : 'RELEASED (HIGH)'}
+
+          <div className="sim-btn-status-group">
+            <div className="sim-btn-state-row">
+              <span className={`sim-state-indicator ${isPressed ? 'active' : ''}`}>
+                {isPressed ? '● PRESSED' : '○ RELEASED'}
+              </span>
+              <span className="sim-elec-tag">
+                {voltageStr}V ({levelStr})
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className={`sim-latch-toggle-btn ${isLatched ? 'latched' : ''}`}
+              onClick={handleToggleLatch}
+              title="Toggle latch to keep button pressed without holding mouse"
+            >
+              {isLatched ? 'Locked [ON]' : 'Latch [OFF]'}
+            </button>
           </div>
         </div>
 
-        <div className="sim-card-control">
-          <label htmlFor={`pin-select-${config.id}`}>Pin</label>
-          <select
-            id={`pin-select-${config.id}`}
-            value={config.pin}
-            onChange={(e) => onPinChange(e.target.value)}
-          >
-            {DIGITAL_PIN_OPTIONS.map((p) => (
-              <option key={p} value={p}>
-                D{p}
-              </option>
-            ))}
-          </select>
+        <div className="sim-card-controls-row">
+          <div className="sim-card-control">
+            <label htmlFor={`pin-select-${config.id}`}>Pin</label>
+            <select
+              id={`pin-select-${config.id}`}
+              value={config.pin}
+              onChange={(e) => handlePinChange(e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sim-card-control">
+            <label htmlFor={`pull-select-${config.id}`}>Resistor Mode</label>
+            <select
+              id={`pull-select-${config.id}`}
+              value={pullMode}
+              onChange={(e) => handlePullModeChange(e.target.value as ButtonPullMode)}
+            >
+              <option value="pullup">Pull-up (HIGH released / LOW pressed)</option>
+              <option value="pulldown">Pull-down (LOW released / HIGH pressed)</option>
+              <option value="internal_pullup">Internal Pull-up (INPUT_PULLUP)</option>
+            </select>
+          </div>
         </div>
       </div>
     </div>
@@ -438,18 +517,32 @@ const ButtonCard: React.FC<ButtonCardProps> = ({ config, engine, onPinChange, on
 interface PotentiometerCardProps {
   config: VirtualPotentiometerConfig
   engine: SimulationEngine
-  onPinChange: (pin: string) => void
+  onUpdate: (updated: VirtualPotentiometerConfig) => void
   onRemove: () => void
 }
 
 const PotentiometerCard: React.FC<PotentiometerCardProps> = ({
   config,
   engine,
-  onPinChange,
+  onUpdate,
   onRemove
 }) => {
-  const currentVal = engine.components.getPotentiometerValue(config.id)
-  const voltage = ((currentVal / 1023) * engine.board.capabilities.voltage).toFixed(2)
+  const potState = engine.components.getPotentiometerState(config.id)
+  const currentVal = potState.value
+  const voltage = potState.voltage.toFixed(2)
+  const percent = potState.percentage
+
+  const handleValueChange = (newVal: number): void => {
+    const clamped = Math.max(0, Math.min(1023, Math.round(newVal)))
+    engine.components.setPotentiometerValue(config.id, clamped)
+    onUpdate({ ...config, currentValue: clamped })
+  }
+
+  const handlePinChange = (pin: string): void => {
+    const updated = { ...config, pin }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+  }
 
   return (
     <div className="sim-card sim-card-pot">
@@ -461,6 +554,7 @@ const PotentiometerCard: React.FC<PotentiometerCardProps> = ({
           className="sim-card-remove"
           onClick={onRemove}
           title="Remove Potentiometer"
+          aria-label={`Remove ${config.name}`}
         >
           &times;
         </button>
@@ -469,8 +563,14 @@ const PotentiometerCard: React.FC<PotentiometerCardProps> = ({
       <div className="sim-card-body">
         <div className="sim-pot-meter">
           <div className="sim-pot-readout">
-            <span className="sim-pot-val">{currentVal}</span>
-            <span className="sim-pot-voltage">{voltage}V</span>
+            <div className="sim-pot-primary">
+              <span className="sim-pot-val">{currentVal}</span>
+              <span className="sim-pot-raw-label">/ 1023 ADC</span>
+            </div>
+            <div className="sim-pot-secondary">
+              <span className="sim-pot-voltage">{voltage}V</span>
+              <span className="sim-pot-percent">{percent}%</span>
+            </div>
           </div>
 
           <input
@@ -479,20 +579,45 @@ const PotentiometerCard: React.FC<PotentiometerCardProps> = ({
             max="1023"
             step="1"
             value={currentVal}
-            onChange={(e) =>
-              engine.components.setPotentiometerValue(config.id, parseInt(e.target.value, 10))
-            }
+            onChange={(e) => handleValueChange(parseInt(e.target.value, 10))}
             className="sim-slider"
-            title={`Slide to adjust voltage (0 - 1023)`}
+            title={`Slide to adjust ADC value: ${currentVal} (0 - 1023)`}
           />
+
+          <div className="sim-pot-presets">
+            <button
+              type="button"
+              className="sim-preset-btn"
+              onClick={() => handleValueChange(0)}
+              title="Set to minimum (0V)"
+            >
+              0V (Min)
+            </button>
+            <button
+              type="button"
+              className="sim-preset-btn"
+              onClick={() => handleValueChange(512)}
+              title="Set to midpoint (2.5V)"
+            >
+              2.5V (Mid)
+            </button>
+            <button
+              type="button"
+              className="sim-preset-btn"
+              onClick={() => handleValueChange(1023)}
+              title="Set to maximum (5.0V)"
+            >
+              5.0V (Max)
+            </button>
+          </div>
         </div>
 
         <div className="sim-card-control">
-          <label htmlFor={`pin-select-${config.id}`}>Pin</label>
+          <label htmlFor={`pin-select-${config.id}`}>Analog Pin</label>
           <select
             id={`pin-select-${config.id}`}
             value={config.pin}
-            onChange={(e) => onPinChange(e.target.value)}
+            onChange={(e) => handlePinChange(e.target.value)}
           >
             {ANALOG_PIN_OPTIONS.map((p) => (
               <option key={p} value={p}>
@@ -526,7 +651,13 @@ const DigitalSensorCard: React.FC<DigitalSensorCardProps> = ({
       <div className="sim-card-header">
         <div className="sim-card-badge">DIGITAL SENSOR</div>
         <div className="sim-card-title">{config.name}</div>
-        <button type="button" className="sim-card-remove" onClick={onRemove} title="Remove Sensor">
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Sensor"
+          aria-label={`Remove ${config.name}`}
+        >
           &times;
         </button>
       </div>
@@ -581,7 +712,13 @@ const AnalogSensorCard: React.FC<AnalogSensorCardProps> = ({
       <div className="sim-card-header">
         <div className="sim-card-badge">ANALOG SENSOR</div>
         <div className="sim-card-title">{config.name}</div>
-        <button type="button" className="sim-card-remove" onClick={onRemove} title="Remove Sensor">
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Sensor"
+          aria-label={`Remove ${config.name}`}
+        >
           &times;
         </button>
       </div>
@@ -646,7 +783,13 @@ const UltrasonicCard: React.FC<UltrasonicCardProps> = ({
       <div className="sim-card-header">
         <div className="sim-card-badge">SONAR</div>
         <div className="sim-card-title">{config.name}</div>
-        <button type="button" className="sim-card-remove" onClick={onRemove} title="Remove Sensor">
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Sensor"
+          aria-label={`Remove ${config.name}`}
+        >
           &times;
         </button>
       </div>

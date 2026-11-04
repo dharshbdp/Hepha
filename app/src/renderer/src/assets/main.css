@@ -5079,6 +5079,132 @@ body.cf-resizing iframe {
   border: 1px solid #52525b;
 }
 
+.sim-card-controls-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.sim-btn-status-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.sim-btn-state-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.sim-state-indicator {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.sim-state-indicator.active {
+  color: #22c55e;
+}
+
+.sim-elec-tag {
+  font-family: monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.sim-latch-toggle-btn {
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 3px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.sim-latch-toggle-btn:hover {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.sim-latch-toggle-btn.latched {
+  background-color: var(--text-primary);
+  color: var(--bg-app);
+  border-color: var(--text-primary);
+}
+
+.sim-push-button.latched {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #18181b, 0 2px 3px rgba(0, 0, 0, 0.3);
+  background-color: #3f3f46;
+}
+
+.sim-pot-primary {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.sim-pot-raw-label {
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.sim-pot-secondary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-pot-percent {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 1px 4px;
+  background-color: var(--bg-surface);
+  border-radius: 2px;
+}
+
+.sim-pot-presets {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.sim-preset-btn {
+  flex: 1;
+  padding: 2px 0;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 2px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.1s ease;
+}
+
+.sim-preset-btn:hover {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-muted);
+}
+
 .sim-btn-status-text {
   font-size: 10.5px;
   font-weight: 600;
@@ -5382,6 +5508,38 @@ body.cf-resizing iframe {
   border: 1px solid var(--border-subtle);
   border-radius: 3px;
   color: var(--text-secondary);
+}
+
+.sim-elec-level {
+  font-family: monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.sim-driver-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.sim-driver-badge.driven {
+  background-color: #064e3b;
+  color: #6ee7b7;
+  border: 1px solid #047857;
+}
+
+.sim-driver-badge.mcu {
+  background-color: #1e293b;
+  color: #93c5fd;
+  border: 1px solid #334155;
+}
+
+.sim-driver-badge.floating {
+  background-color: #27272a;
+  color: #71717a;
+  border: 1px dashed #3f3f46;
 }
 
 .sim-voltage-tag {

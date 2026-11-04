@@ -20,6 +20,7 @@ export class VirtualBoard {
   private externalInputs: Map<string, { digital?: DigitalValue; analog?: number }> = new Map()
   private listeners: SimulationEventListener[] = []
   private diagnostics: SimulationDiagnostic[] = []
+  private reportedWarnings: Set<string> = new Set()
 
   constructor(boardId = 'arduino_uno') {
     // Default to Arduino Uno R3 capabilities
@@ -64,6 +65,7 @@ export class VirtualBoard {
     this.pins.clear()
     this.externalInputs.clear()
     this.diagnostics = []
+    this.reportedWarnings.clear()
 
     // Initialize Digital Pins D0 - D13
     for (const id of this.capabilities.digitalPins) {
@@ -203,6 +205,19 @@ export class VirtualBoard {
       return 1
     }
 
+    if (pin.mode === 'INPUT') {
+      const warnKey = `floating_digital_${id}`
+      if (!this.reportedWarnings.has(warnKey)) {
+        this.reportedWarnings.add(warnKey)
+        this.notifyDiagnostic({
+          severity: 'warning',
+          message: `Reading floating digital pin ${pin.name} (mode is INPUT with no connected component). Digital state is indeterminate; defaulting to LOW (0).`,
+          pin: pin.id
+        })
+      }
+      return 0
+    }
+
     return pin.digitalValue
   }
 
@@ -249,10 +264,33 @@ export class VirtualBoard {
       return 0
     }
 
+    if (!pin.isAnalogCapable) {
+      const warnKey = `unsupported_analog_${id}`
+      if (!this.reportedWarnings.has(warnKey)) {
+        this.reportedWarnings.add(warnKey)
+        this.notifyDiagnostic({
+          severity: 'error',
+          message: `analogRead: pin '${rawPin}' does not support analog ADC conversion on ${this.capabilities.name}.`,
+          pin: pin.id
+        })
+      }
+      return 0
+    }
+
     // Check external analog component input
     const ext = this.externalInputs.get(id)
     if (ext?.analog !== undefined) {
       return Math.max(0, Math.min(1023, Math.round(ext.analog)))
+    }
+
+    const warnKey = `floating_analog_${id}`
+    if (!this.reportedWarnings.has(warnKey)) {
+      this.reportedWarnings.add(warnKey)
+      this.notifyDiagnostic({
+        severity: 'warning',
+        message: `analogRead: pin '${rawPin}' has no connected analog input component. Reading is floating; defaulting to 0.`,
+        pin: pin.id
+      })
     }
 
     return pin.analogValue
@@ -284,6 +322,47 @@ export class VirtualBoard {
     }
     pin.lastChangedUs = currentUs
     this.notifyPinChange(pin)
+  }
+
+  /**
+   * Clears external component input driving a pin (e.g. upon component removal).
+   * Restores pin value based on configured mode.
+   */
+  public clearExternalInput(rawPin: string | number, currentUs = 0): void {
+    const id = this.normalizePinId(rawPin)
+    const pin = this.pins.get(id)
+    this.externalInputs.delete(id)
+    if (pin) {
+      if (pin.mode === 'INPUT_PULLUP') {
+        pin.digitalValue = 1
+      } else if (pin.mode === 'INPUT') {
+        pin.digitalValue = 0
+        pin.analogValue = 0
+      }
+      pin.lastChangedUs = currentUs
+      this.notifyPinChange(pin)
+    }
+  }
+
+  public hasExternalInput(rawPin: string | number): boolean {
+    const id = this.normalizePinId(rawPin)
+    return this.externalInputs.has(id)
+  }
+
+  public getExternalInput(
+    rawPin: string | number
+  ): { digital?: DigitalValue; analog?: number } | undefined {
+    const id = this.normalizePinId(rawPin)
+    return this.externalInputs.get(id)
+  }
+
+  /**
+   * Converts 10-bit ADC reading (0-1023) to calculated voltage (0.00V - 5.00V)
+   * using configured board reference voltage.
+   */
+  public calculateVoltage(adcValue: number): number {
+    const clamped = Math.max(0, Math.min(1023, Math.round(adcValue)))
+    return Number(((clamped / 1023) * this.capabilities.voltage).toFixed(2))
   }
 
   public reset(): void {

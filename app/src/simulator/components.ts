@@ -12,7 +12,9 @@ import type {
   VirtualDigitalSensorConfig,
   VirtualAnalogSensorConfig,
   VirtualUltrasonicConfig,
-  DigitalValue
+  DigitalValue,
+  ButtonPullMode,
+  SimulationDiagnostic
 } from './types'
 import type { VirtualBoard } from './virtualBoard'
 
@@ -58,6 +60,16 @@ export class VirtualComponentRegistry {
   }
 
   public removeComponent(componentId: string): void {
+    const comp = this.components.get(componentId)
+    if (comp) {
+      if ('pin' in comp && typeof (comp as { pin?: string }).pin === 'string') {
+        this.board.clearExternalInput((comp as { pin: string }).pin)
+      } else if (comp.type === 'ultrasonic') {
+        const us = comp as VirtualUltrasonicConfig
+        this.board.clearExternalInput(us.trigPin)
+        this.board.clearExternalInput(us.echoPin)
+      }
+    }
     this.components.delete(componentId)
     this.buttonStates.delete(componentId)
     this.potValues.delete(componentId)
@@ -75,6 +87,15 @@ export class VirtualComponentRegistry {
   }
 
   public clear(): void {
+    for (const comp of this.components.values()) {
+      if ('pin' in comp && typeof (comp as { pin?: string }).pin === 'string') {
+        this.board.clearExternalInput((comp as { pin: string }).pin)
+      } else if (comp.type === 'ultrasonic') {
+        const us = comp as VirtualUltrasonicConfig
+        this.board.clearExternalInput(us.trigPin)
+        this.board.clearExternalInput(us.echoPin)
+      }
+    }
     this.components.clear()
     this.buttonStates.clear()
     this.potValues.clear()
@@ -98,7 +119,10 @@ export class VirtualComponentRegistry {
 
       case 'potentiometer': {
         const pot = config as VirtualPotentiometerConfig
-        const val = pot.currentValue !== undefined ? pot.currentValue : 512
+        const val =
+          pot.currentValue !== undefined
+            ? Math.max(0, Math.min(1023, Math.round(pot.currentValue)))
+            : 512
         this.potValues.set(pot.id, val)
         this.board.setExternalInput(pot.pin, { analog: val })
         break
@@ -114,7 +138,10 @@ export class VirtualComponentRegistry {
 
       case 'analog_sensor': {
         const as = config as VirtualAnalogSensorConfig
-        const val = as.currentValue !== undefined ? as.currentValue : 300
+        const val =
+          as.currentValue !== undefined
+            ? Math.max(0, Math.min(1023, Math.round(as.currentValue)))
+            : 300
         this.analogSensorValues.set(as.id, val)
         this.board.setExternalInput(as.pin, { analog: val })
         break
@@ -146,15 +173,38 @@ export class VirtualComponentRegistry {
   }
 
   private applyButtonState(btn: VirtualButtonConfig, pressed: boolean): void {
-    const activeLow = btn.activeLow !== false // default activeLow (INPUT_PULLUP)
-    // If activeLow: unpressed is HIGH (1), pressed is LOW (0)
-    // If activeHigh: unpressed is LOW (0), pressed is HIGH (1)
-    const digVal: DigitalValue = activeLow ? (pressed ? 0 : 1) : pressed ? 1 : 0
+    const pullMode: ButtonPullMode =
+      btn.pullMode ?? (btn.activeLow === false ? 'pulldown' : 'pullup')
+    // If pulldown: released = LOW (0), pressed = HIGH (1)
+    // If pullup or internal_pullup: released = HIGH (1), pressed = LOW (0)
+    const digVal: DigitalValue = pullMode === 'pulldown' ? (pressed ? 1 : 0) : pressed ? 0 : 1
     this.board.setExternalInput(btn.pin, { digital: digVal })
   }
 
   public isButtonPressed(componentId: string): boolean {
     return this.buttonStates.get(componentId) || false
+  }
+
+  /**
+   * Queries real-time electrical state of a push button.
+   */
+  public getButtonElectricalState(componentId: string): {
+    pressed: boolean
+    digitalValue: DigitalValue
+    voltage: number
+    pullMode: ButtonPullMode
+  } {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'button') {
+      return { pressed: false, digitalValue: 0, voltage: 0, pullMode: 'pullup' }
+    }
+    const btn = comp as VirtualButtonConfig
+    const pressed = this.buttonStates.get(componentId) || false
+    const pullMode: ButtonPullMode =
+      btn.pullMode ?? (btn.activeLow === false ? 'pulldown' : 'pullup')
+    const digVal: DigitalValue = pullMode === 'pulldown' ? (pressed ? 1 : 0) : pressed ? 0 : 1
+    const voltage = digVal === 1 ? this.board.capabilities.voltage : 0
+    return { pressed, digitalValue: digVal, voltage, pullMode }
   }
 
   /**
@@ -167,14 +217,29 @@ export class VirtualComponentRegistry {
     const clamped = Math.max(0, Math.min(1023, Math.round(value)))
     this.potValues.set(pot.id, clamped)
     this.board.setExternalInput(pot.pin, { analog: clamped })
+    const voltage = this.board.calculateVoltage(clamped)
     this.notify(componentId, {
       value: clamped,
-      voltage: (clamped / 1023) * this.board.capabilities.voltage
+      voltage
     })
   }
 
   public getPotentiometerValue(componentId: string): number {
     return this.potValues.get(componentId) ?? 512
+  }
+
+  /**
+   * Queries real-time calibrated state of a potentiometer.
+   */
+  public getPotentiometerState(componentId: string): {
+    value: number
+    voltage: number
+    percentage: number
+  } {
+    const val = this.potValues.get(componentId) ?? 512
+    const voltage = this.board.calculateVoltage(val)
+    const percentage = Math.round((val / 1023) * 100)
+    return { value: val, voltage, percentage }
   }
 
   /**
@@ -268,6 +333,69 @@ export class VirtualComponentRegistry {
       pinState.pwmValue > 0 ? Math.round((pinState.pwmValue / 255) * 100) : isOn ? 100 : 0
 
     return { isOn, brightness, pin: led.pin }
+  }
+
+  /**
+   * Validates pin assignments and conflicts across all active virtual components.
+   */
+  public validateComponentPins(): SimulationDiagnostic[] {
+    const diags: SimulationDiagnostic[] = []
+    const pinUsage = new Map<string, string[]>()
+
+    for (const comp of this.components.values()) {
+      if ('pin' in comp && typeof (comp as { pin?: string }).pin === 'string') {
+        const pin = (comp as { pin: string }).pin
+        const normPin = this.board.normalizePinId(pin)
+        const pinObj = this.board.getPin(normPin)
+
+        if (!pinObj) {
+          diags.push({
+            severity: 'error',
+            message: `Component '${comp.name}' is assigned to nonexistent pin '${pin}' on ${this.board.capabilities.name}.`,
+            pin
+          })
+          continue
+        }
+
+        if (
+          (comp.type === 'potentiometer' || comp.type === 'analog_sensor') &&
+          !pinObj.isAnalogCapable
+        ) {
+          diags.push({
+            severity: 'error',
+            message: `Component '${comp.name}' requires analog ADC, but pin '${pin}' is digital-only on ${this.board.capabilities.name}.`,
+            pin
+          })
+        }
+
+        const existing = pinUsage.get(normPin) || []
+        existing.push(comp.name)
+        pinUsage.set(normPin, existing)
+      } else if (comp.type === 'ultrasonic') {
+        const us = comp as VirtualUltrasonicConfig
+        const trigNorm = this.board.normalizePinId(us.trigPin)
+        const echoNorm = this.board.normalizePinId(us.echoPin)
+        if (trigNorm === echoNorm) {
+          diags.push({
+            severity: 'error',
+            message: `Ultrasonic '${us.name}': Trigger and Echo pins cannot share the same pin (${us.trigPin}).`,
+            pin: us.trigPin
+          })
+        }
+      }
+    }
+
+    for (const [pin, names] of pinUsage.entries()) {
+      if (names.length > 1) {
+        diags.push({
+          severity: 'warning',
+          message: `Multiple components (${names.join(', ')}) are assigned to pin '${pin}'. Electrical conflict may occur.`,
+          pin
+        })
+      }
+    }
+
+    return diags
   }
 
   /**

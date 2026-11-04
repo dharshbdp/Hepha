@@ -138,6 +138,10 @@ export class SimulationEngine {
     for (const comp of circuitConfig.components) {
       this.components.addComponent(comp)
     }
+    const pinDiags = this.components.validateComponentPins()
+    for (const diag of pinDiags) {
+      this.emit({ type: 'diagnostic', diagnostic: diag })
+    }
   }
 
   // -----------------------------------------------------------------------
@@ -236,8 +240,9 @@ export class SimulationEngine {
         if (comp.type === 'button') {
           const btn = comp as import('./types').VirtualButtonConfig
           const pressed = this.components.isButtonPressed(btn.id)
-          const activeLow = btn.activeLow !== false
-          const digVal: DigitalValue = activeLow ? (pressed ? 0 : 1) : pressed ? 1 : 0
+          const pullMode = btn.pullMode ?? (btn.activeLow === false ? 'pulldown' : 'pullup')
+          const digVal: DigitalValue =
+            pullMode === 'pulldown' ? (pressed ? 1 : 0) : pressed ? 0 : 1
           this.board.setExternalInput(btn.pin, { digital: digVal })
         } else if (comp.type === 'potentiometer') {
           const val = this.components.getPotentiometerValue(comp.id)
@@ -565,9 +570,9 @@ export class SimulationEngine {
 
         switch (expr.op) {
           case 'EQ':
-            return String(leftVal) === String(rightVal)
+            return areValuesEqual(leftVal, rightVal)
           case 'NEQ':
-            return String(leftVal) !== String(rightVal)
+            return !areValuesEqual(leftVal, rightVal)
           case 'LT':
             return Number(leftVal) < Number(rightVal)
           case 'LTE':
@@ -606,4 +611,44 @@ export class SimulationEngine {
         return 0
     }
   }
+}
+
+/**
+ * Compares two evaluated expressions with loose truthiness and embedded MCU semantics
+ * (supporting numbers, booleans, and HIGH/LOW string literals).
+ */
+function areValuesEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+
+  // Number vs Boolean: true == 1, false == 0
+  if (typeof a === 'boolean' && typeof b === 'number') {
+    return (a ? 1 : 0) === b
+  }
+  if (typeof a === 'number' && typeof b === 'boolean') {
+    return a === (b ? 1 : 0)
+  }
+
+  // String 'HIGH' / 'LOW' vs number / boolean
+  if (typeof a === 'string') {
+    const u = a.toUpperCase().trim()
+    if (u === 'HIGH') return b === 1 || b === true || b === '1' || b === 'HIGH'
+    if (u === 'LOW') return b === 0 || b === false || b === '0' || b === 'LOW'
+  }
+  if (typeof b === 'string') {
+    const u = b.toUpperCase().trim()
+    if (u === 'HIGH') return a === 1 || a === true || a === '1' || a === 'HIGH'
+    if (u === 'LOW') return a === 0 || a === false || a === '0' || a === 'LOW'
+  }
+
+  // Number comparison if both numeric
+  if (
+    typeof a !== 'boolean' &&
+    typeof b !== 'boolean' &&
+    !isNaN(Number(a)) &&
+    !isNaN(Number(b))
+  ) {
+    return Number(a) === Number(b)
+  }
+
+  return String(a) === String(b)
 }

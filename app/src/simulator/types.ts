@@ -48,7 +48,11 @@ export interface VirtualLedConfig extends BaseVirtualComponentConfig {
   color?: string
 }
 
+export type ButtonPullMode = 'pullup' | 'pulldown' | 'internal_pullup'
+
 export interface VirtualButtonConfig extends BaseVirtualComponentConfig {
+  pullMode?: ButtonPullMode
+  isLatched?: boolean
   type: 'button'
   pin: string
   activeLow?: boolean // true if using INPUT_PULLUP (default true)

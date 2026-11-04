@@ -182,6 +182,7 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
           type: 'button',
           name: `Button ${count}`,
           pin: '2',
+          pullMode: 'pullup',
           activeLow: true
         }
         break
@@ -229,6 +230,11 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
     engine.components.addComponent(newComp)
     setPins(engine.board.getAllPins())
 
+    const diags = engine.components.validateComponentPins()
+    if (diags.length > 0) {
+      setDiagnostics((prev) => [...prev, ...diags])
+    }
+
     onCircuitConfigChange?.({
       boardId,
       components: updated
@@ -241,6 +247,11 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
     engine.components.addComponent(updatedComp)
     setPins(engine.board.getAllPins())
 
+    const diags = engine.components.validateComponentPins()
+    if (diags.length > 0) {
+      setDiagnostics((prev) => [...prev, ...diags])
+    }
+
     onCircuitConfigChange?.({
       boardId,
       components: updated
@@ -252,6 +263,11 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
     setComponents(updated)
     engine.components.removeComponent(id)
     setPins(engine.board.getAllPins())
+
+    const diags = engine.components.validateComponentPins()
+    if (diags.length > 0) {
+      setDiagnostics((prev) => [...prev, ...diags])
+    }
 
     onCircuitConfigChange?.({
       boardId,

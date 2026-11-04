@@ -1,7 +1,7 @@
 /**
  * GpioInspector — Live Virtual Board Pin Inspector
- * Section 7: Displays real-time pin modes, digital states, analog ADC levels,
- * and PWM duty cycles without relying on color alone.
+ * Section 5: Displays real-time pin modes, digital states, analog ADC levels,
+ * calculated voltages, and PWM duty cycles with clear electrical distinctions.
  */
 
 import React from 'react'
@@ -21,20 +21,21 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
     <div className="sim-gpio-inspector">
       <div className="sim-inspector-header">
         <div className="sim-pane-title">LIVE GPIO REGISTER INSPECTOR</div>
-        <span className="sim-board-badge">{board.capabilities.name}</span>
+        <span className="sim-board-badge">{board.capabilities.name} ({board.capabilities.voltage}V)</span>
       </div>
 
       <div className="sim-gpio-tables-container">
         {/* Digital Header & Table */}
         <div className="sim-table-section">
-          <div className="sim-section-label">DIGITAL PINS (D0 - D13)</div>
+          <div className="sim-section-label">DIGITAL REGISTERS (D0 - D13)</div>
           <table className="sim-gpio-table">
             <thead>
               <tr>
                 <th scope="col">PIN</th>
                 <th scope="col">MODE</th>
                 <th scope="col">STATE</th>
-                <th scope="col">PWM / LEVEL</th>
+                <th scope="col">ELECTRICAL LEVEL / SIGNAL</th>
+                <th scope="col">DRIVER</th>
                 <th scope="col">CAPABILITY</th>
               </tr>
             </thead>
@@ -42,6 +43,16 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
               {digitalPins.map((pin) => {
                 const isHigh = pin.digitalValue === 1
                 const isPwm = pin.isPwmCapable && pin.mode === 'OUTPUT' && pin.pwmValue > 0
+                const hasExtInput = board.hasExternalInput(pin.id)
+
+                let driverLabel = 'Floating'
+                if (pin.mode === 'OUTPUT') {
+                  driverLabel = isPwm ? 'MCU PWM Timer' : 'MCU Output Latch'
+                } else if (hasExtInput) {
+                  driverLabel = 'Virtual Component'
+                } else if (pin.mode === 'INPUT_PULLUP') {
+                  driverLabel = 'Internal Pull-up'
+                }
 
                 return (
                   <tr key={pin.id} className={`pin-row ${pin.mode.toLowerCase()}`}>
@@ -61,8 +72,8 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
                     </td>
                     <td className="pin-pwm-col">
                       {isPwm ? (
-                        <div className="sim-pwm-meter">
-                          <span className="pwm-num">{pin.pwmValue}</span>
+                        <div className="sim-pwm-meter" title={`PWM Duty Cycle: ${pin.pwmValue}/255`}>
+                          <span className="pwm-num">{pin.pwmValue} ({Math.round((pin.pwmValue / 255) * 100)}%)</span>
                           <div className="pwm-track">
                             <div
                               className="pwm-fill"
@@ -71,8 +82,16 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
                           </div>
                         </div>
                       ) : (
-                        <span className="sim-text-dim">{isHigh ? '5.0V' : '0.0V'}</span>
+                        <span className="sim-elec-level">
+                          {isHigh ? `${board.capabilities.voltage.toFixed(1)}V` : '0.0V'}
+                          <span className="sim-text-dim"> ({pin.mode === 'OUTPUT' ? 'OUT' : 'IN'})</span>
+                        </span>
                       )}
+                    </td>
+                    <td>
+                      <span className={`sim-driver-badge ${hasExtInput ? 'driven' : pin.mode === 'OUTPUT' ? 'mcu' : 'floating'}`}>
+                        {driverLabel}
+                      </span>
                     </td>
                     <td className="pin-caps">
                       {pin.isPwmCapable ? (
@@ -104,7 +123,7 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
 
         {/* Analog Table */}
         <div className="sim-table-section">
-          <div className="sim-section-label">ANALOG ADC PINS (A0 - A5)</div>
+          <div className="sim-section-label">ANALOG ADC REGISTERS (A0 - A5)</div>
           <table className="sim-gpio-table">
             <thead>
               <tr>
@@ -112,12 +131,14 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
                 <th scope="col">MODE</th>
                 <th scope="col">RAW ADC (10-BIT)</th>
                 <th scope="col">VOLTAGE</th>
+                <th scope="col">DRIVER</th>
                 <th scope="col">SPECIAL</th>
               </tr>
             </thead>
             <tbody>
               {analogPins.map((pin) => {
-                const voltage = ((pin.analogValue / 1023) * board.capabilities.voltage).toFixed(2)
+                const voltage = board.calculateVoltage(pin.analogValue).toFixed(2)
+                const hasExtInput = board.hasExternalInput(pin.id)
 
                 return (
                   <tr key={pin.id} className="pin-row analog">
@@ -129,7 +150,7 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
                     </td>
                     <td>
                       <div className="sim-adc-meter">
-                        <span className="adc-num">{pin.analogValue}</span>
+                        <span className="adc-num">{pin.analogValue} / 1023</span>
                         <div className="adc-track">
                           <div
                             className="adc-fill"
@@ -140,6 +161,11 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
                     </td>
                     <td>
                       <span className="sim-voltage-tag">{voltage} V</span>
+                    </td>
+                    <td>
+                      <span className={`sim-driver-badge ${hasExtInput ? 'driven' : 'floating'}`}>
+                        {hasExtInput ? 'Virtual Component' : 'Floating (0V)'}
+                      </span>
                     </td>
                     <td className="pin-caps">
                       {pin.id === 'A4' ? (

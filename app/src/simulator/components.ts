@@ -1,8 +1,8 @@
 /**
  * Virtual Components — Stateful Virtual Hardware Peripheral Models
  * Models LEDs, Push Buttons, Potentiometers, Ultrasonic Rangefinders,
- * PIR Motion Sensors, LDR Ambient Light Sensors, and DHT11/DHT22 Sensors
- * connected to the VirtualBoard.
+ * PIR Motion Sensors, LDR Ambient Light Sensors, DHT11/DHT22 Sensors,
+ * Servo Motors, Relays, RGB LEDs, Buzzers, and DC Motors connected to VirtualBoard.
  */
 
 import type {
@@ -16,6 +16,11 @@ import type {
   VirtualPirConfig,
   VirtualLdrConfig,
   VirtualDhtConfig,
+  VirtualServoConfig,
+  VirtualRelayConfig,
+  VirtualRgbLedConfig,
+  VirtualBuzzerConfig,
+  VirtualDcMotorConfig,
   DhtModel,
   DhtMetric,
   DigitalValue,
@@ -46,6 +51,17 @@ export class VirtualComponentRegistry {
   private pirTimers: Map<string, ReturnType<typeof setTimeout>> = new Map()
   private ldrLuxValues: Map<string, number> = new Map() // in lux (0 - 1000)
   private dhtStates: Map<string, { model: DhtModel; temperatureC: number; humidityPercent: number }> =
+    new Map()
+
+  // v0.4 Actuators, Sound & Color states
+  private servoAngles: Map<string, number> = new Map() // 0 - 180 degrees
+  private relayStates: Map<string, boolean> = new Map() // true = energized / closed
+  private buzzerStates: Map<string, { isPlaying: boolean; frequencyHz: number }> = new Map()
+  private dcMotorStates: Map<
+    string,
+    { speed: number; direction: 'forward' | 'reverse' | 'stopped' }
+  > = new Map()
+  private neoPixelStripColors: Map<string, Map<number, { r: number; g: number; b: number }>> =
     new Map()
 
   constructor(board: VirtualBoard) {
@@ -85,6 +101,16 @@ export class VirtualComponentRegistry {
         const us = comp as VirtualUltrasonicConfig
         this.board.clearExternalInput(us.trigPin)
         this.board.clearExternalInput(us.echoPin)
+      } else if (comp.type === 'rgb_led') {
+        const rgb = comp as VirtualRgbLedConfig
+        this.board.clearExternalInput(rgb.redPin)
+        this.board.clearExternalInput(rgb.greenPin)
+        this.board.clearExternalInput(rgb.bluePin)
+      } else if (comp.type === 'dc_motor') {
+        const motor = comp as VirtualDcMotorConfig
+        this.board.clearExternalInput(motor.enablePin)
+        if (motor.in1Pin) this.board.clearExternalInput(motor.in1Pin)
+        if (motor.in2Pin) this.board.clearExternalInput(motor.in2Pin)
       }
     }
     this.components.delete(componentId)
@@ -96,6 +122,10 @@ export class VirtualComponentRegistry {
     this.pirStates.delete(componentId)
     this.ldrLuxValues.delete(componentId)
     this.dhtStates.delete(componentId)
+    this.servoAngles.delete(componentId)
+    this.relayStates.delete(componentId)
+    this.buzzerStates.delete(componentId)
+    this.dcMotorStates.delete(componentId)
   }
 
   public getComponent(componentId: string): VirtualComponentConfig | undefined {
@@ -130,17 +160,21 @@ export class VirtualComponentRegistry {
     this.pirStates.clear()
     this.ldrLuxValues.clear()
     this.dhtStates.clear()
+    this.servoAngles.clear()
+    this.relayStates.clear()
+    this.buzzerStates.clear()
+    this.dcMotorStates.clear()
+    this.neoPixelStripColors.clear()
   }
 
   private initializeComponentState(config: VirtualComponentConfig): void {
     switch (config.type) {
       case 'led':
-        // LED state is driven by pin output
         break
 
       case 'button': {
         const btn = config as VirtualButtonConfig
-        this.buttonStates.set(btn.id, false) // unpressed
+        this.buttonStates.set(btn.id, false)
         this.applyButtonState(btn, false)
         break
       }
@@ -213,6 +247,41 @@ export class VirtualComponentRegistry {
           model,
           temperatureC: temp,
           humidityPercent: hum
+        })
+        break
+      }
+
+      case 'servo': {
+        const servo = config as VirtualServoConfig
+        const angle = servo.currentAngle !== undefined ? Math.max(0, Math.min(180, servo.currentAngle)) : 90
+        this.servoAngles.set(servo.id, angle)
+        break
+      }
+
+      case 'relay': {
+        const relay = config as VirtualRelayConfig
+        const energized = relay.isEnergized ?? false
+        this.relayStates.set(relay.id, energized)
+        break
+      }
+
+      case 'rgb_led':
+        break
+
+      case 'buzzer': {
+        const bz = config as VirtualBuzzerConfig
+        this.buzzerStates.set(bz.id, {
+          isPlaying: bz.isPlaying ?? false,
+          frequencyHz: bz.frequencyHz ?? 2000
+        })
+        break
+      }
+
+      case 'dc_motor': {
+        const motor = config as VirtualDcMotorConfig
+        this.dcMotorStates.set(motor.id, {
+          speed: motor.speed ?? 0,
+          direction: motor.direction ?? 'stopped'
         })
         break
       }
@@ -330,10 +399,6 @@ export class VirtualComponentRegistry {
     return 50
   }
 
-  /**
-   * Calculates round-trip ultrasonic echo pulse duration in microseconds.
-   * Based on speed of sound 343 m/s (~58.2 µs per cm round trip).
-   */
   public getUltrasonicEchoDurationUs(distanceCm: number): number {
     return Math.round(distanceCm * 58.2)
   }
@@ -365,13 +430,9 @@ export class VirtualComponentRegistry {
         }
       }
     }
-    // Fall back to direct pin reading
     return this.board.digitalRead(pin) === 1
   }
 
-  /**
-   * Simulates a momentary motion event that auto-resets after holdTimeMs.
-   */
   public triggerPirMotionPulse(componentId: string, durationMs = 3000): void {
     this.setPirMotion(componentId, true)
 
@@ -399,13 +460,8 @@ export class VirtualComponentRegistry {
   // Interactive User Actions: LDR Ambient Light Sensor
   // -----------------------------------------------------------------------
 
-  /**
-   * Calculates 10-bit ADC reading for a standard GL5528 photoresistor
-   * in series with a pull-down resistor to GND.
-   */
   public calculateLdrAdc(lux: number, pullDownOhms = 10000): number {
     const clampedLux = Math.max(0, Math.min(1000, lux))
-    // Approximate GL5528 photocell curve: dark ~500k, 10 lux ~50k, 100 lux ~5k, 1000 lux ~500 ohm
     const rLdr = Math.max(100, Math.round(500000 / (clampedLux + 0.1)))
     const vOut = 5.0 * (pullDownOhms / (pullDownOhms + rLdr))
     return Math.min(1023, Math.max(0, Math.round((vOut / 5.0) * 1023)))
@@ -456,7 +512,6 @@ export class VirtualComponentRegistry {
         }
       }
     }
-    // Fall back to direct analog read
     const raw = this.board.analogRead(pin)
     return mode === 'PERCENT' ? Math.round((raw / 1023) * 100) : raw
   }
@@ -476,7 +531,6 @@ export class VirtualComponentRegistry {
     const dht = comp as VirtualDhtConfig
     const m = model || dht.model || 'DHT11'
 
-    // Clamp according to physical sensor specs
     const clampedTemp =
       m === 'DHT11'
         ? Math.max(0, Math.min(50, Math.round(temperatureC)))
@@ -538,10 +592,380 @@ export class VirtualComponentRegistry {
         }
       }
     }
-    // Default fallback if sensor not explicitly configured
     if (metric === 'TEMP_C') return 24
     if (metric === 'TEMP_F') return 75.2
     return 50
+  }
+
+  // -----------------------------------------------------------------------
+  // v0.4 Actuators: Servo Motor
+  // -----------------------------------------------------------------------
+
+  public setServoAngle(componentId: string, angle: number): void {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'servo') return
+    const clamped = Math.max(0, Math.min(180, Math.round(angle)))
+    this.servoAngles.set(componentId, clamped)
+    this.notify(componentId, { angle: clamped })
+  }
+
+  public updateServoAngleByPin(pin: string, angle: number): void {
+    const norm = this.board.normalizePinId(pin)
+    for (const comp of this.components.values()) {
+      if (comp.type === 'servo') {
+        const s = comp as VirtualServoConfig
+        if (this.board.normalizePinId(s.pin) === norm) {
+          const clamped = Math.max(0, Math.min(180, Math.round(angle)))
+          this.servoAngles.set(s.id, clamped)
+          this.notify(s.id, { angle: clamped })
+        }
+      }
+    }
+  }
+
+  public getServoAngle(componentId: string): number {
+    return this.servoAngles.get(componentId) ?? 90
+  }
+
+  public getServoState(componentId: string): { angle: number; pin: string; pulseUs: number } {
+    const comp = this.components.get(componentId)
+    const pin = comp && 'pin' in comp ? (comp as { pin: string }).pin : '9'
+    const angle = this.servoAngles.get(componentId) ?? 90
+    // Pulse width: 544 us (0 deg) to 2400 us (180 deg)
+    const pulseUs = Math.round(544 + (angle / 180) * (2400 - 544))
+    return { angle, pin, pulseUs }
+  }
+
+  // -----------------------------------------------------------------------
+  // v0.4 Actuators: Relay Switch
+  // -----------------------------------------------------------------------
+
+  public setRelayEnergized(componentId: string, energized: boolean): void {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'relay') return
+    const r = comp as VirtualRelayConfig
+    this.relayStates.set(componentId, energized)
+    const digVal: DigitalValue = r.activeLow ? (energized ? 0 : 1) : (energized ? 1 : 0)
+    this.board.digitalWrite(r.pin, digVal)
+    this.notify(componentId, { isEnergized: energized })
+  }
+
+  public updateRelayStateByPin(pin: string, digitalVal: DigitalValue): void {
+    const norm = this.board.normalizePinId(pin)
+    for (const comp of this.components.values()) {
+      if (comp.type === 'relay') {
+        const r = comp as VirtualRelayConfig
+        if (this.board.normalizePinId(r.pin) === norm) {
+          const isEnergized = r.activeLow ? digitalVal === 0 : digitalVal === 1
+          this.relayStates.set(r.id, isEnergized)
+          this.notify(r.id, { isEnergized })
+        }
+      }
+    }
+  }
+
+  public isRelayEnergized(componentId: string): boolean {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'relay') return false
+    const r = comp as VirtualRelayConfig
+    if (this.relayStates.has(componentId)) {
+      return this.relayStates.get(componentId) ?? false
+    }
+    const pinState = this.board.getPin(r.pin)
+    if (pinState) {
+      return r.activeLow ? pinState.digitalValue === 0 : pinState.digitalValue === 1
+    }
+    return false
+  }
+
+  public getRelayState(componentId: string): {
+    isEnergized: boolean
+    pin: string
+    contactState: 'CLOSED' | 'OPEN'
+    contactNC: 'closed' | 'open'
+    contactNO: 'closed' | 'open'
+    voltage: number
+  } {
+    const comp = this.components.get(componentId)
+    const pin = comp && 'pin' in comp ? (comp as { pin: string }).pin : '7'
+    const isEnergized = this.isRelayEnergized(componentId)
+    const pinObj = this.board.getPin(pin)
+    const voltage = pinObj ? (pinObj.digitalValue === 1 ? this.board.capabilities.voltage : 0) : 0
+    return {
+      isEnergized,
+      pin,
+      contactState: isEnergized ? 'CLOSED' : 'OPEN',
+      contactNC: isEnergized ? 'open' : 'closed',
+      contactNO: isEnergized ? 'closed' : 'open',
+      voltage
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // v0.4 Outputs: RGB LED (3-Channel PWM & NeoPixel)
+  // -----------------------------------------------------------------------
+
+  public setRgbLedColor(componentId: string, r: number, g: number, b: number): void {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'rgb_led') return
+    const rgb = comp as VirtualRgbLedConfig
+    const cr = Math.max(0, Math.min(255, Math.round(r)))
+    const cg = Math.max(0, Math.min(255, Math.round(g)))
+    const cb = Math.max(0, Math.min(255, Math.round(b)))
+
+    const writeR = rgb.commonAnode ? 255 - cr : cr
+    const writeG = rgb.commonAnode ? 255 - cg : cg
+    const writeB = rgb.commonAnode ? 255 - cb : cb
+
+    this.board.analogWrite(rgb.redPin, writeR)
+    this.board.analogWrite(rgb.greenPin, writeG)
+    this.board.analogWrite(rgb.bluePin, writeB)
+    this.notify(componentId, { r: cr, g: cg, b: cb })
+  }
+
+  public getRgbLedState(componentId: string): {
+    r: number
+    g: number
+    b: number
+    hex: string
+    isOn: boolean
+    redPin: string
+    greenPin: string
+    bluePin: string
+  } {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'rgb_led') {
+      return { r: 0, g: 0, b: 0, hex: '#000000', isOn: false, redPin: '9', greenPin: '10', bluePin: '11' }
+    }
+    const rgb = comp as VirtualRgbLedConfig
+
+    const getPinVal = (pin: string): number => {
+      const pinObj = this.board.getPin(pin)
+      if (!pinObj) return 0
+      if (pinObj.pwmValue > 0) return pinObj.pwmValue
+      return pinObj.digitalValue === 1 ? 255 : 0
+    }
+
+    let r = getPinVal(rgb.redPin)
+    let g = getPinVal(rgb.greenPin)
+    let b = getPinVal(rgb.bluePin)
+
+    if (rgb.commonAnode) {
+      r = 255 - r
+      g = 255 - g
+      b = 255 - b
+    }
+
+    const hex = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`
+    const isOn = r > 0 || g > 0 || b > 0
+
+    return {
+      r,
+      g,
+      b,
+      hex,
+      isOn,
+      redPin: rgb.redPin,
+      greenPin: rgb.greenPin,
+      bluePin: rgb.bluePin
+    }
+  }
+
+  public setNeoPixelColor(pin: string, pixel: number, r: number, g: number, b: number): void {
+    const norm = this.board.normalizePinId(pin)
+    let strip = this.neoPixelStripColors.get(norm)
+    if (!strip) {
+      strip = new Map()
+      this.neoPixelStripColors.set(norm, strip)
+    }
+    const cr = Math.max(0, Math.min(255, Math.round(r)))
+    const cg = Math.max(0, Math.min(255, Math.round(g)))
+    const cb = Math.max(0, Math.min(255, Math.round(b)))
+    strip.set(pixel, { r: cr, g: cg, b: cb })
+
+    // Also update any RGB LED configured on this pin
+    for (const comp of this.components.values()) {
+      if (comp.type === 'rgb_led') {
+        const rgb = comp as VirtualRgbLedConfig
+        if (this.board.normalizePinId(rgb.redPin) === norm) {
+          this.setRgbLedColor(rgb.id, cr, cg, cb)
+        }
+      }
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // v0.4 Sound: Piezo Buzzer
+  // -----------------------------------------------------------------------
+
+  public playTone(componentId: string, frequencyHz: number): void {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'buzzer') return
+    const freq = Math.max(20, Math.min(20000, Math.round(frequencyHz)))
+    this.buzzerStates.set(componentId, { isPlaying: true, frequencyHz: freq })
+    this.notify(componentId, { isPlaying: true, frequencyHz: freq })
+  }
+
+  public stopTone(componentId: string): void {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'buzzer') return
+    this.buzzerStates.set(componentId, { isPlaying: false, frequencyHz: 0 })
+    this.notify(componentId, { isPlaying: false, frequencyHz: 0 })
+  }
+
+  public updateBuzzerByPin(pin: string, frequencyHz: number, isPlaying: boolean): void {
+    const norm = this.board.normalizePinId(pin)
+    for (const comp of this.components.values()) {
+      if (comp.type === 'buzzer') {
+        const bz = comp as VirtualBuzzerConfig
+        if (this.board.normalizePinId(bz.pin) === norm) {
+          this.buzzerStates.set(bz.id, { isPlaying, frequencyHz })
+          this.notify(bz.id, { isPlaying, frequencyHz })
+        }
+      }
+    }
+  }
+
+  public getBuzzerState(componentId: string): {
+    isPlaying: boolean
+    frequencyHz: number
+    pin: string
+    isBeeping: boolean
+  } {
+    const comp = this.components.get(componentId)
+    const pin = comp && 'pin' in comp ? (comp as { pin: string }).pin : '8'
+    const cur = this.buzzerStates.get(componentId) ?? { isPlaying: false, frequencyHz: 0 }
+    const pinObj = this.board.getPin(pin)
+    // Plays if tone active OR digital pin HIGH (for active buzzer) OR PWM active
+    const pinActive = pinObj ? pinObj.digitalValue === 1 || pinObj.pwmValue > 0 : false
+    const isBeeping = cur.isPlaying || pinActive
+    return {
+      isPlaying: isBeeping,
+      frequencyHz: isBeeping ? (cur.frequencyHz || 2000) : 0,
+      pin,
+      isBeeping
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // v0.4 Actuators: DC Motor
+  // -----------------------------------------------------------------------
+
+  public setDcMotorSpeed(
+    componentId: string,
+    speed: number,
+    direction: 'forward' | 'reverse' | 'stopped' = 'forward'
+  ): void {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'dc_motor') return
+    const motor = comp as VirtualDcMotorConfig
+    const clampedSpeed = Math.max(0, Math.min(255, Math.round(speed)))
+    const dir = clampedSpeed === 0 ? 'stopped' : direction
+    this.dcMotorStates.set(componentId, { speed: clampedSpeed, direction: dir })
+
+    // Sync board pins
+    this.board.analogWrite(motor.enablePin, clampedSpeed)
+    if (motor.in1Pin && motor.in2Pin) {
+      if (dir === 'forward') {
+        this.board.digitalWrite(motor.in1Pin, 1)
+        this.board.digitalWrite(motor.in2Pin, 0)
+      } else if (dir === 'reverse') {
+        this.board.digitalWrite(motor.in1Pin, 0)
+        this.board.digitalWrite(motor.in2Pin, 1)
+      } else {
+        this.board.digitalWrite(motor.in1Pin, 0)
+        this.board.digitalWrite(motor.in2Pin, 0)
+      }
+    }
+
+    this.notify(componentId, { speed: clampedSpeed, direction: dir })
+  }
+
+  public updateDcMotorDirectionByPins(): void {
+    for (const comp of this.components.values()) {
+      if (comp.type === 'dc_motor') {
+        const motor = comp as VirtualDcMotorConfig
+        if (motor.in1Pin && motor.in2Pin) {
+          const in1 = this.board.digitalRead(motor.in1Pin)
+          const in2 = this.board.digitalRead(motor.in2Pin)
+          let dir: 'forward' | 'reverse' | 'stopped' = 'stopped'
+          if (in1 === 1 && in2 === 0) dir = 'forward'
+          else if (in1 === 0 && in2 === 1) dir = 'reverse'
+          const cur = this.dcMotorStates.get(motor.id)
+          const curSpeed = cur?.speed ?? 0
+          this.dcMotorStates.set(motor.id, { speed: curSpeed, direction: curSpeed === 0 ? 'stopped' : dir })
+          this.notify(motor.id, { speed: curSpeed, direction: dir })
+        }
+      }
+    }
+  }
+
+  public updateDcMotorSpeedByPin(pin: string, speed: number): void {
+    const norm = this.board.normalizePinId(pin)
+    for (const comp of this.components.values()) {
+      if (comp.type === 'dc_motor') {
+        const motor = comp as VirtualDcMotorConfig
+        if (this.board.normalizePinId(motor.enablePin) === norm) {
+          const cur = this.dcMotorStates.get(motor.id)
+          this.setDcMotorSpeed(motor.id, speed, cur?.direction ?? 'forward')
+        }
+      }
+    }
+  }
+
+  public getDcMotorState(componentId: string): {
+    speed: number
+    percentage: number
+    direction: 'forward' | 'reverse' | 'stopped'
+    enablePin: string
+  } {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'dc_motor') {
+      return { speed: 0, percentage: 0, direction: 'stopped', enablePin: '6' }
+    }
+    const motor = comp as VirtualDcMotorConfig
+    const pinObj = this.board.getPin(motor.enablePin)
+    const pwmVal = pinObj ? (pinObj.pwmValue > 0 ? pinObj.pwmValue : pinObj.digitalValue === 1 ? 255 : 0) : 0
+
+    // Evaluate H-Bridge direction if direction pins are wired
+    let dir: 'forward' | 'reverse' | 'stopped' = 'forward'
+    if (motor.in1Pin && motor.in2Pin) {
+      const in1 = this.board.digitalRead(motor.in1Pin)
+      const in2 = this.board.digitalRead(motor.in2Pin)
+      if (in1 === 1 && in2 === 0) dir = 'forward'
+      else if (in1 === 0 && in2 === 1) dir = 'reverse'
+      else dir = 'stopped'
+    } else {
+      dir = this.dcMotorStates.get(componentId)?.direction ?? 'forward'
+    }
+
+    const currentSpeed = pwmVal > 0 ? pwmVal : (this.dcMotorStates.get(componentId)?.speed ?? 0)
+    const finalDir = currentSpeed === 0 ? 'stopped' : dir
+    const percentage = Math.round((currentSpeed / 255) * 100)
+
+    return {
+      speed: currentSpeed,
+      percentage,
+      direction: finalDir,
+      enablePin: motor.enablePin
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // Direct Hardware Event Dispatchers
+  // -----------------------------------------------------------------------
+
+  public handleDigitalWrite(pin: string, digitalVal: DigitalValue): void {
+    this.board.digitalWrite(pin, digitalVal)
+    this.updateRelayStateByPin(pin, digitalVal)
+    this.updateBuzzerByPin(pin, 2000, digitalVal === 1)
+    this.updateDcMotorDirectionByPins()
+  }
+
+  public handleAnalogWrite(pin: string, pwmVal: number): void {
+    this.board.analogWrite(pin, pwmVal)
+    this.updateServoAngleByPin(pin, Math.round((Math.max(0, Math.min(255, pwmVal)) / 255) * 180))
+    this.updateDcMotorSpeedByPin(pin, pwmVal)
   }
 
   // -----------------------------------------------------------------------
@@ -607,6 +1031,13 @@ export class VirtualComponentRegistry {
     const diags: SimulationDiagnostic[] = []
     const pinUsage = new Map<string, string[]>()
 
+    const registerPinUsage = (pin: string, compName: string): void => {
+      const normPin = this.board.normalizePinId(pin)
+      const existing = pinUsage.get(normPin) || []
+      existing.push(compName)
+      pinUsage.set(normPin, existing)
+    }
+
     for (const comp of this.components.values()) {
       if ('pin' in comp && typeof (comp as { pin?: string }).pin === 'string') {
         const pin = (comp as { pin: string }).pin
@@ -633,9 +1064,7 @@ export class VirtualComponentRegistry {
           })
         }
 
-        const existing = pinUsage.get(normPin) || []
-        existing.push(comp.name)
-        pinUsage.set(normPin, existing)
+        registerPinUsage(pin, comp.name)
       } else if (comp.type === 'ultrasonic') {
         const us = comp as VirtualUltrasonicConfig
         const trigNorm = this.board.normalizePinId(us.trigPin)
@@ -647,6 +1076,28 @@ export class VirtualComponentRegistry {
             pin: us.trigPin
           })
         }
+        registerPinUsage(us.trigPin, us.name)
+        registerPinUsage(us.echoPin, us.name)
+      } else if (comp.type === 'rgb_led') {
+        const rgb = comp as VirtualRgbLedConfig
+        const rNorm = this.board.normalizePinId(rgb.redPin)
+        const gNorm = this.board.normalizePinId(rgb.greenPin)
+        const bNorm = this.board.normalizePinId(rgb.bluePin)
+        if (rNorm === gNorm || rNorm === bNorm || gNorm === bNorm) {
+          diags.push({
+            severity: 'error',
+            message: `RGB LED '${rgb.name}': Red, Green, and Blue must use separate pins.`,
+            pin: rgb.redPin
+          })
+        }
+        registerPinUsage(rgb.redPin, rgb.name)
+        registerPinUsage(rgb.greenPin, rgb.name)
+        registerPinUsage(rgb.bluePin, rgb.name)
+      } else if (comp.type === 'dc_motor') {
+        const motor = comp as VirtualDcMotorConfig
+        registerPinUsage(motor.enablePin, motor.name)
+        if (motor.in1Pin) registerPinUsage(motor.in1Pin, motor.name)
+        if (motor.in2Pin) registerPinUsage(motor.in2Pin, motor.name)
       }
     }
 

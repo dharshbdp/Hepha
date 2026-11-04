@@ -410,12 +410,18 @@ export class SimulationEngine {
         const val = this.evaluateExpr(ins.valueExpr)
         const digVal: DigitalValue = val ? 1 : 0
         this.board.digitalWrite(ins.pin, digVal, curUs)
+        this.components.updateRelayStateByPin(ins.pin, digVal)
+        this.components.updateBuzzerByPin(ins.pin, 2000, digVal === 1)
+        this.components.updateDcMotorDirectionByPins()
         return 0
       }
 
       case 'ANALOG_WRITE': {
         const val = Number(this.evaluateExpr(ins.valueExpr))
-        this.board.analogWrite(ins.pin, isNaN(val) ? 0 : val, curUs)
+        const clampedVal = Math.max(0, Math.min(255, isNaN(val) ? 0 : Math.round(val)))
+        this.board.analogWrite(ins.pin, clampedVal, curUs)
+        this.components.updateServoAngleByPin(ins.pin, Math.round((clampedVal / 255) * 180))
+        this.components.updateDcMotorSpeedByPin(ins.pin, clampedVal)
         return 0
       }
 
@@ -512,9 +518,9 @@ export class SimulationEngine {
       case 'SERVO_WRITE': {
         const angle = Number(this.evaluateExpr(ins.angleExpr))
         const clampedAngle = Math.max(0, Math.min(180, Math.round(angle)))
-        // Map 0-180 degrees to PWM (0 - 255)
         const pwmEquivalent = Math.round((clampedAngle / 180) * 255)
         this.board.analogWrite(ins.pin, pwmEquivalent, curUs)
+        this.components.updateServoAngleByPin(ins.pin, clampedAngle)
         return 0
       }
 
@@ -522,6 +528,35 @@ export class SimulationEngine {
         const stateVal = this.evaluateExpr(ins.stateExpr)
         const digVal: DigitalValue = stateVal ? 1 : 0
         this.board.digitalWrite(ins.pin, digVal, curUs)
+        this.components.updateRelayStateByPin(ins.pin, digVal)
+        return 0
+      }
+
+      case 'TONE': {
+        const freq = Number(this.evaluateExpr(ins.frequencyExpr))
+        const f = isNaN(freq) ? 2000 : freq
+        this.components.updateBuzzerByPin(ins.pin, f, true)
+        if (ins.durationMsExpr) {
+          const durMs = Number(this.evaluateExpr(ins.durationMsExpr))
+          const clampedMs = Math.max(0, Math.round(durMs))
+          this.clock.advanceMillis(clampedMs)
+          this.components.updateBuzzerByPin(ins.pin, f, false)
+          return clampedMs
+        }
+        return 0
+      }
+
+      case 'NO_TONE': {
+        this.components.updateBuzzerByPin(ins.pin, 0, false)
+        return 0
+      }
+
+      case 'NEOPIXEL_SET_COLOR': {
+        const pixel = Number(this.evaluateExpr(ins.pixelExpr))
+        const r = Number(this.evaluateExpr(ins.redExpr))
+        const g = Number(this.evaluateExpr(ins.greenExpr))
+        const b = Number(this.evaluateExpr(ins.blueExpr))
+        this.components.setNeoPixelColor(ins.pin, pixel, r, g, b)
         return 0
       }
 

@@ -5913,3 +5913,389 @@ body.cf-resizing iframe {
 .sim-icon-dht {
   background: linear-gradient(135deg, #38bdf8, #818cf8);
 }
+
+/* Actuator UI Extensions: Servo, Relay, RGB LED, Buzzer, DC Motor */
+
+/* Servo Motor */
+.sim-servo-visual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background-color: var(--bg-surface);
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 6px;
+}
+
+.sim-servo-dial {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #27272a, #18181b);
+  border: 2px solid #3f3f46;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.sim-servo-arm {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease-out;
+}
+
+.sim-servo-hub {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: #71717a;
+  border: 2px solid #a1a1aa;
+  z-index: 2;
+}
+
+.sim-servo-horn {
+  position: absolute;
+  top: 5px;
+  width: 6px;
+  height: 20px;
+  background-color: #e4e4e7;
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.sim-servo-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.sim-servo-angle {
+  font-size: 16px;
+  color: var(--text-primary);
+  font-family: monospace;
+}
+
+/* Relay Switch */
+.sim-relay-schematic {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background-color: var(--bg-surface);
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 6px;
+}
+
+.sim-relay-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sim-relay-led {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #52525b;
+  background-color: #27272a;
+  transition: all 0.15s ease;
+}
+
+.sim-relay-led.on {
+  background-color: #22c55e;
+  border-color: #4ade80;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+}
+
+.sim-relay-terminals {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.sim-terminal {
+  font-size: 9px;
+  font-weight: 700;
+  font-family: monospace;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.sim-terminal.active {
+  color: var(--text-primary);
+  border-color: var(--border-focus);
+  background-color: var(--bg-surface-hover);
+}
+
+.sim-relay-switch-arm {
+  position: relative;
+  width: 28px;
+  height: 16px;
+}
+
+.sim-arm-line {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 24px;
+  height: 2px;
+  background-color: #a1a1aa;
+  transform-origin: left center;
+  transition: transform 0.12s ease;
+}
+
+.sim-relay-switch-arm.no-closed .sim-arm-line {
+  transform: rotate(20deg);
+  background-color: #22c55e;
+}
+
+.sim-relay-switch-arm.nc-closed .sim-arm-line {
+  transform: rotate(-20deg);
+  background-color: #a1a1aa;
+}
+
+.sim-relay-contacts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* RGB LED */
+.sim-rgb-visual {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  background-color: var(--bg-surface);
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 6px;
+}
+
+.sim-rgb-bulb {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid #52525b;
+  position: relative;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.sim-rgb-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.sim-channel-badge {
+  font-size: 9px;
+  font-family: monospace;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-card);
+}
+
+.sim-channel-badge.r {
+  color: #f87171;
+}
+
+.sim-channel-badge.g {
+  color: #4ade80;
+}
+
+.sim-channel-badge.b {
+  color: #60a5fa;
+}
+
+.sim-channel-hex {
+  font-size: 9.5px;
+  font-family: monospace;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-left: 2px;
+}
+
+.sim-card-control-trio {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Piezo Buzzer */
+.sim-buzzer-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  background-color: var(--bg-surface);
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 6px;
+}
+
+.sim-buzzer-speaker {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #52525b, #27272a 75%, #18181b);
+  border: 2px solid #3f3f46;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sim-buzzer-speaker.sounding {
+  border-color: #eab308;
+  box-shadow: 0 0 12px rgba(234, 179, 8, 0.4);
+}
+
+.sim-buzzer-cone {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #18181b;
+  border: 1px solid #3f3f46;
+}
+
+.sim-buzzer-waves {
+  position: absolute;
+  right: -14px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.sim-buzzer-speaker.sounding .sim-buzzer-waves {
+  opacity: 1;
+}
+
+.sim-buzzer-waves .wave {
+  display: inline-block;
+  width: 2px;
+  background-color: #eab308;
+  border-radius: 1px;
+}
+
+.sim-buzzer-waves .w1 { height: 8px; }
+.sim-buzzer-waves .w2 { height: 14px; }
+.sim-buzzer-waves .w3 { height: 20px; }
+
+/* DC Motor */
+.sim-motor-visual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background-color: var(--bg-surface);
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 6px;
+}
+
+.sim-motor-rotor {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: #27272a;
+  border: 2px solid #3f3f46;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sim-motor-rotor.spinning.forward {
+  animation: sim-spin infinite linear;
+}
+
+.sim-motor-rotor.spinning.reverse {
+  animation: sim-spin-reverse infinite linear;
+}
+
+@keyframes sim-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sim-spin-reverse {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+.sim-motor-blade {
+  position: absolute;
+  width: 38px;
+  height: 8px;
+  background-color: #52525b;
+  border-radius: 4px;
+}
+
+.sim-motor-blade.b2 {
+  transform: rotate(90deg);
+}
+
+.sim-motor-center {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: #e4e4e7;
+  border: 2px solid #a1a1aa;
+  z-index: 2;
+}
+
+.sim-motor-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.sim-motor-speed {
+  font-size: 14px;
+  font-family: monospace;
+  color: var(--text-primary);
+}
+
+/* Library Icons */
+.sim-icon-servo {
+  background: radial-gradient(circle, #38bdf8, #0284c7);
+}
+
+.sim-icon-relay {
+  background: radial-gradient(circle, #4ade80, #16a34a);
+}
+
+.sim-icon-rgb {
+  background: linear-gradient(135deg, #ef4444 0%, #22c55e 50%, #3b82f6 100%);
+}
+
+.sim-icon-buzzer {
+  background: radial-gradient(circle, #facc15, #ca8a04);
+}
+
+.sim-icon-motor {
+  background: radial-gradient(circle, #a1a1aa, #52525b);
+}
+

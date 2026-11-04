@@ -351,11 +351,26 @@ export class SimulationAdapter {
         }
       }
 
-      // 15. NeoPixel Initializer & Clear (Simulated via serial diagnostic / virtual acknowledgement)
+      // 15. NeoPixel Initializer, Color & Clear
+      case 'neopixel_set_color': {
+        const pin = String(block.fields?.PIN ?? '6')
+        const pixelExpr = this.resolveValueInput(block, 'PIXEL', { type: 'literal_number', value: 0 })
+        const redExpr = this.resolveValueInput(block, 'RED', { type: 'literal_number', value: 255 })
+        const greenExpr = this.resolveValueInput(block, 'GREEN', { type: 'literal_number', value: 0 })
+        const blueExpr = this.resolveValueInput(block, 'BLUE', { type: 'literal_number', value: 0 })
+        return {
+          op: 'NEOPIXEL_SET_COLOR',
+          pin,
+          pixelExpr,
+          redExpr,
+          greenExpr,
+          blueExpr,
+          blockId
+        }
+      }
       case 'neopixel_init':
-      case 'neopixel_set_color':
       case 'neopixel_clear': {
-        return null // Visual displays can be acknowledged without halting
+        return null
       }
 
       // Unsupported Blocks

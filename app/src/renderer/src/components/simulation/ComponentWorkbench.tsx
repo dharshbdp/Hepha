@@ -1,7 +1,8 @@
 /**
  * ComponentWorkbench — Virtual Hardware Scene & Interactive Peripherals
  * Renders real stateful component models (LED, Button, Potentiometer,
- * Ultrasonic, PIR Motion, LDR Light, DHT11/DHT22, Digital Sensor, Analog Sensor)
+ * Ultrasonic, PIR Motion, LDR Light, DHT11/DHT22, Servo Motor, Relay Switch,
+ * RGB LED, Piezo Buzzer, DC Motor, Digital Sensor, Analog Sensor)
  * on a virtual breadboard.
  */
 
@@ -17,6 +18,11 @@ import type {
   VirtualPirConfig,
   VirtualLdrConfig,
   VirtualDhtConfig,
+  VirtualServoConfig,
+  VirtualRelayConfig,
+  VirtualRgbLedConfig,
+  VirtualBuzzerConfig,
+  VirtualDcMotorConfig,
   DhtModel,
   ButtonPullMode
 } from '@simulator'
@@ -49,6 +55,7 @@ const DIGITAL_PIN_OPTIONS = [
   '13'
 ]
 
+const PWM_PIN_OPTIONS = ['3', '5', '6', '9', '10', '11']
 const ANALOG_PIN_OPTIONS = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5']
 
 export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
@@ -107,7 +114,7 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
             </div>
             <h4>Workbench is Empty</h4>
             <p>
-              Add virtual LEDs, buttons, potentiometers, ultrasonic sensors, or PIR/LDR/DHT sensors to interact with your code.
+              Add virtual components (LEDs, Servos, Motors, Buzzers, Relays, Sensors) to interact with your code.
             </p>
             <button
               type="button"
@@ -192,6 +199,61 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                   <DhtCard
                     key={comp.id}
                     config={comp as VirtualDhtConfig}
+                    engine={engine}
+                    onUpdate={(updated) => onUpdateComponent(updated)}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
+              case 'servo':
+                return (
+                  <ServoCard
+                    key={comp.id}
+                    config={comp as VirtualServoConfig}
+                    engine={engine}
+                    onUpdate={(updated) => onUpdateComponent(updated)}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
+              case 'relay':
+                return (
+                  <RelayCard
+                    key={comp.id}
+                    config={comp as VirtualRelayConfig}
+                    engine={engine}
+                    onUpdate={(updated) => onUpdateComponent(updated)}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
+              case 'rgb_led':
+                return (
+                  <RgbLedCard
+                    key={comp.id}
+                    config={comp as VirtualRgbLedConfig}
+                    engine={engine}
+                    onUpdate={(updated) => onUpdateComponent(updated)}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
+              case 'buzzer':
+                return (
+                  <BuzzerCard
+                    key={comp.id}
+                    config={comp as VirtualBuzzerConfig}
+                    engine={engine}
+                    onPinChange={(pin) => onUpdateComponent({ ...comp, pin })}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
+              case 'dc_motor':
+                return (
+                  <DcMotorCard
+                    key={comp.id}
+                    config={comp as VirtualDcMotorConfig}
                     engine={engine}
                     onUpdate={(updated) => onUpdateComponent(updated)}
                     onRemove={() => onRemoveComponent(comp.id)}
@@ -286,6 +348,81 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                   <div className="sim-lib-text">
                     <strong>Potentiometer</strong>
                     <span>10-bit analog voltage divider (0 - 1023 ADC / 0.00V - 5.00V)</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="sim-lib-btn"
+                  onClick={() => {
+                    onAddComponent('servo')
+                    setIsAddModalOpen(false)
+                  }}
+                >
+                  <div className="sim-lib-icon sim-icon-servo" />
+                  <div className="sim-lib-text">
+                    <strong>Servo Motor</strong>
+                    <span>Rotary actuator with simulated 0° to 180° angular position</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="sim-lib-btn"
+                  onClick={() => {
+                    onAddComponent('relay')
+                    setIsAddModalOpen(false)
+                  }}
+                >
+                  <div className="sim-lib-icon sim-icon-relay" />
+                  <div className="sim-lib-text">
+                    <strong>Relay Switch</strong>
+                    <span>Electromagnetic SPDT switch with energized/open contact state</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="sim-lib-btn"
+                  onClick={() => {
+                    onAddComponent('rgb_led')
+                    setIsAddModalOpen(false)
+                  }}
+                >
+                  <div className="sim-lib-icon sim-icon-rgb" />
+                  <div className="sim-lib-text">
+                    <strong>RGB LED</strong>
+                    <span>3-channel PWM mixed color display with live swatch</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="sim-lib-btn"
+                  onClick={() => {
+                    onAddComponent('buzzer')
+                    setIsAddModalOpen(false)
+                  }}
+                >
+                  <div className="sim-lib-icon sim-icon-buzzer" />
+                  <div className="sim-lib-text">
+                    <strong>Piezo Buzzer</strong>
+                    <span>Tone and frequency sound generator with visual waves</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="sim-lib-btn"
+                  onClick={() => {
+                    onAddComponent('dc_motor')
+                    setIsAddModalOpen(false)
+                  }}
+                >
+                  <div className="sim-lib-icon sim-icon-motor" />
+                  <div className="sim-lib-text">
+                    <strong>DC Motor</strong>
+                    <span>Bidirectional motor with variable PWM speed and H-Bridge pins</span>
                   </div>
                 </button>
 
@@ -388,7 +525,7 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
 }
 
 // -------------------------------------------------------------------------
-// Component Card Renderers
+// Component Card Renderers: Core Outputs & Actuators
 // -------------------------------------------------------------------------
 
 interface LedCardProps {
@@ -420,7 +557,6 @@ const LedCard: React.FC<LedCardProps> = ({ config, engine, onPinChange, onRemove
       </div>
 
       <div className="sim-card-body">
-        {/* Visual LED Graphic */}
         <div className="sim-led-visual">
           <div
             className={`sim-led-bulb ${ledState.isOn ? 'on' : 'off'}`}
@@ -435,7 +571,6 @@ const LedCard: React.FC<LedCardProps> = ({ config, engine, onPinChange, onRemove
           </div>
         </div>
 
-        {/* Pin Connection Selector */}
         <div className="sim-card-control">
           <label htmlFor={`pin-select-${config.id}`}>Pin</label>
           <select
@@ -712,6 +847,580 @@ const PotentiometerCard: React.FC<PotentiometerCardProps> = ({
     </div>
   )
 }
+
+// -------------------------------------------------------------------------
+// v0.4 Actuators: Servo Motor
+// -------------------------------------------------------------------------
+
+interface ServoCardProps {
+  config: VirtualServoConfig
+  engine: SimulationEngine
+  onUpdate: (updated: VirtualServoConfig) => void
+  onRemove: () => void
+}
+
+const ServoCard: React.FC<ServoCardProps> = ({ config, engine, onUpdate, onRemove }) => {
+  const servoState = engine.components.getServoState(config.id)
+  const angle = servoState.angle
+
+  const handleAngleChange = (newAngle: number): void => {
+    const clamped = Math.max(0, Math.min(180, Math.round(newAngle)))
+    engine.components.setServoAngle(config.id, clamped)
+    onUpdate({ ...config, currentAngle: clamped })
+  }
+
+  const handlePinChange = (pin: string): void => {
+    const updated = { ...config, pin }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+  }
+
+  return (
+    <div className="sim-card sim-card-servo">
+      <div className="sim-card-header">
+        <div className="sim-card-badge">SERVO</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Servo"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        {/* Animated Servo Horn Visual */}
+        <div className="sim-servo-visual">
+          <div className="sim-servo-dial">
+            <div
+              className="sim-servo-arm"
+              style={{ transform: `rotate(${angle - 90}deg)` }}
+              title={`Servo Shaft Angle: ${angle}°`}
+            >
+              <div className="sim-servo-hub" />
+              <div className="sim-servo-horn" />
+            </div>
+          </div>
+          <div className="sim-servo-readout">
+            <div className="sim-servo-angle">
+              <strong>{angle}°</strong>
+            </div>
+            <div className="sim-sensor-subtext">{servoState.pulseUs} µs pulse</div>
+          </div>
+        </div>
+
+        <input
+          type="range"
+          min="0"
+          max="180"
+          step="1"
+          value={angle}
+          onChange={(e) => handleAngleChange(parseInt(e.target.value, 10))}
+          className="sim-slider"
+          title={`Adjust servo angle: ${angle}° (0 - 180)`}
+        />
+
+        <div className="sim-pot-presets">
+          <button
+            type="button"
+            className="sim-preset-btn"
+            onClick={() => handleAngleChange(0)}
+            title="Rotate to 0 degrees"
+          >
+            0° (Min)
+          </button>
+          <button
+            type="button"
+            className="sim-preset-btn"
+            onClick={() => handleAngleChange(90)}
+            title="Rotate to center position (90 degrees)"
+          >
+            90° (Mid)
+          </button>
+          <button
+            type="button"
+            className="sim-preset-btn"
+            onClick={() => handleAngleChange(180)}
+            title="Rotate to 180 degrees"
+          >
+            180° (Max)
+          </button>
+        </div>
+
+        <div className="sim-card-control">
+          <label htmlFor={`pin-select-${config.id}`}>PWM Pin</label>
+          <select
+            id={`pin-select-${config.id}`}
+            value={config.pin}
+            onChange={(e) => handlePinChange(e.target.value)}
+          >
+            {DIGITAL_PIN_OPTIONS.map((p) => (
+              <option key={p} value={p}>
+                D{p} {PWM_PIN_OPTIONS.includes(p) ? '★' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// -------------------------------------------------------------------------
+// v0.4 Actuators: Relay Switch
+// -------------------------------------------------------------------------
+
+interface RelayCardProps {
+  config: VirtualRelayConfig
+  engine: SimulationEngine
+  onUpdate: (updated: VirtualRelayConfig) => void
+  onRemove: () => void
+}
+
+const RelayCard: React.FC<RelayCardProps> = ({ config, engine, onUpdate, onRemove }) => {
+  const relayState = engine.components.getRelayState(config.id)
+  const isEnergized = relayState.isEnergized
+
+  const handleToggle = (): void => {
+    engine.components.setRelayEnergized(config.id, !isEnergized)
+    onUpdate({ ...config, isEnergized: !isEnergized })
+  }
+
+  const handleActiveLowToggle = (activeLow: boolean): void => {
+    const updated = { ...config, activeLow }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+  }
+
+  const handlePinChange = (pin: string): void => {
+    const updated = { ...config, pin }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+  }
+
+  return (
+    <div className={`sim-card sim-card-relay ${isEnergized ? 'active' : ''}`}>
+      <div className="sim-card-header">
+        <div className="sim-card-badge">RELAY</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Relay"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        {/* Schematic Circuit View */}
+        <div className="sim-relay-schematic">
+          <div className="sim-relay-box">
+            <div className={`sim-relay-led ${isEnergized ? 'on' : 'off'}`} title="Coil Status LED" />
+            <div className="sim-relay-terminals">
+              <span className="sim-terminal com">COM</span>
+              <div className={`sim-relay-switch-arm ${isEnergized ? 'no-closed' : 'nc-closed'}`}>
+                <div className="sim-arm-line" />
+              </div>
+              <div className="sim-relay-contacts">
+                <span className={`sim-terminal nc ${!isEnergized ? 'active' : ''}`}>NC</span>
+                <span className={`sim-terminal no ${isEnergized ? 'active' : ''}`}>NO</span>
+              </div>
+            </div>
+          </div>
+          <div className="sim-btn-state-row">
+            <span className={`sim-state-indicator ${isEnergized ? 'active' : ''}`}>
+              {isEnergized ? '● ENERGIZED (NO CLOSED)' : '○ DE-ENERGIZED (NC CLOSED)'}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className={`sim-toggle-btn ${isEnergized ? 'active' : ''}`}
+          onClick={handleToggle}
+          title="Manually toggle coil state"
+        >
+          <span>{isEnergized ? 'Coil Active (ON)' : 'Coil Idle (OFF)'}</span>
+        </button>
+
+        <div className="sim-card-control-dual">
+          <div className="sim-card-control">
+            <label htmlFor={`pin-select-${config.id}`}>Pin</label>
+            <select
+              id={`pin-select-${config.id}`}
+              value={config.pin}
+              onChange={(e) => handlePinChange(e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sim-card-control">
+            <label htmlFor={`logic-select-${config.id}`}>Logic</label>
+            <select
+              id={`logic-select-${config.id}`}
+              value={config.activeLow ? 'low' : 'high'}
+              onChange={(e) => handleActiveLowToggle(e.target.value === 'low')}
+            >
+              <option value="high">Active-HIGH</option>
+              <option value="low">Active-LOW</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// -------------------------------------------------------------------------
+// v0.4 Outputs: RGB LED (3-Channel PWM)
+// -------------------------------------------------------------------------
+
+interface RgbLedCardProps {
+  config: VirtualRgbLedConfig
+  engine: SimulationEngine
+  onUpdate: (updated: VirtualRgbLedConfig) => void
+  onRemove: () => void
+}
+
+const RgbLedCard: React.FC<RgbLedCardProps> = ({ config, engine, onUpdate, onRemove }) => {
+  const rgbState = engine.components.getRgbLedState(config.id)
+
+  const handlePinChange = (channel: 'red' | 'green' | 'blue', pin: string): void => {
+    const updated = {
+      ...config,
+      [channel === 'red' ? 'redPin' : channel === 'green' ? 'greenPin' : 'bluePin']: pin
+    }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+  }
+
+  return (
+    <div className="sim-card sim-card-rgb">
+      <div className="sim-card-header">
+        <div className="sim-card-badge">RGB LED</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove RGB LED"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        {/* Blended Multi-color Swatch */}
+        <div className="sim-rgb-visual">
+          <div
+            className="sim-rgb-bulb"
+            style={{
+              backgroundColor: rgbState.hex,
+              boxShadow: rgbState.isOn ? `0 0 16px ${rgbState.hex}` : 'none'
+            }}
+          >
+            <div className="sim-led-glare" />
+          </div>
+          <div className="sim-rgb-channels">
+            <span className="sim-channel-badge r">R: {rgbState.r}</span>
+            <span className="sim-channel-badge g">G: {rgbState.g}</span>
+            <span className="sim-channel-badge b">B: {rgbState.b}</span>
+            <span className="sim-channel-hex">{rgbState.hex.toUpperCase()}</span>
+          </div>
+        </div>
+
+        <div className="sim-card-control-trio">
+          <div className="sim-card-control">
+            <label htmlFor={`r-pin-${config.id}`}>Red</label>
+            <select
+              id={`r-pin-${config.id}`}
+              value={config.redPin}
+              onChange={(e) => handlePinChange('red', e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sim-card-control">
+            <label htmlFor={`g-pin-${config.id}`}>Green</label>
+            <select
+              id={`g-pin-${config.id}`}
+              value={config.greenPin}
+              onChange={(e) => handlePinChange('green', e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sim-card-control">
+            <label htmlFor={`b-pin-${config.id}`}>Blue</label>
+            <select
+              id={`b-pin-${config.id}`}
+              value={config.bluePin}
+              onChange={(e) => handlePinChange('blue', e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// -------------------------------------------------------------------------
+// v0.4 Sound: Piezo Buzzer
+// -------------------------------------------------------------------------
+
+interface BuzzerCardProps {
+  config: VirtualBuzzerConfig
+  engine: SimulationEngine
+  onPinChange: (pin: string) => void
+  onRemove: () => void
+}
+
+const BuzzerCard: React.FC<BuzzerCardProps> = ({ config, engine, onPinChange, onRemove }) => {
+  const buzzerState = engine.components.getBuzzerState(config.id)
+  const isPlaying = buzzerState.isPlaying
+
+  const handleTestTone = (): void => {
+    if (isPlaying) {
+      engine.components.stopTone(config.id)
+    } else {
+      engine.components.playTone(config.id, 2000)
+    }
+  }
+
+  return (
+    <div className={`sim-card sim-card-buzzer ${isPlaying ? 'active' : ''}`}>
+      <div className="sim-card-header">
+        <div className="sim-card-badge">BUZZER</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Buzzer"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        <div className="sim-buzzer-visual">
+          <div className={`sim-buzzer-speaker ${isPlaying ? 'sounding' : ''}`} aria-hidden="true">
+            <div className="sim-buzzer-cone" />
+            <div className="sim-buzzer-waves">
+              <span className="wave w1" />
+              <span className="wave w2" />
+              <span className="wave w3" />
+            </div>
+          </div>
+          <div className="sim-btn-state-row">
+            <span className={`sim-state-indicator ${isPlaying ? 'active' : ''}`}>
+              {isPlaying ? `● BEEPING (${buzzerState.frequencyHz} Hz)` : '○ SILENT'}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className={`sim-toggle-btn ${isPlaying ? 'active' : ''}`}
+          onClick={handleTestTone}
+          title="Test audio tone"
+        >
+          <span>{isPlaying ? 'Stop Sound' : 'Play Test Beep'}</span>
+        </button>
+
+        <div className="sim-card-control">
+          <label htmlFor={`pin-select-${config.id}`}>Pin</label>
+          <select
+            id={`pin-select-${config.id}`}
+            value={config.pin}
+            onChange={(e) => onPinChange(e.target.value)}
+          >
+            {DIGITAL_PIN_OPTIONS.map((p) => (
+              <option key={p} value={p}>
+                D{p}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// -------------------------------------------------------------------------
+// v0.4 Actuators: DC Motor
+// -------------------------------------------------------------------------
+
+interface DcMotorCardProps {
+  config: VirtualDcMotorConfig
+  engine: SimulationEngine
+  onUpdate: (updated: VirtualDcMotorConfig) => void
+  onRemove: () => void
+}
+
+const DcMotorCard: React.FC<DcMotorCardProps> = ({ config, engine, onUpdate, onRemove }) => {
+  const motorState = engine.components.getDcMotorState(config.id)
+
+  const handleSpeedChange = (speed: number): void => {
+    engine.components.setDcMotorSpeed(config.id, speed, motorState.direction)
+    onUpdate({ ...config, speed })
+  }
+
+  const handleDirectionChange = (dir: 'forward' | 'reverse' | 'stopped'): void => {
+    engine.components.setDcMotorSpeed(config.id, motorState.speed, dir)
+    onUpdate({ ...config, direction: dir })
+  }
+
+  const handlePinChange = (field: 'enablePin' | 'in1Pin' | 'in2Pin', pin: string): void => {
+    const updated = { ...config, [field]: pin }
+    onUpdate(updated)
+    engine.components.addComponent(updated)
+  }
+
+  const isSpinning = motorState.speed > 0
+  const spinSpeedSec = Math.max(0.1, 2.0 - (motorState.speed / 255) * 1.8)
+
+  return (
+    <div className={`sim-card sim-card-motor ${isSpinning ? 'active' : ''}`}>
+      <div className="sim-card-header">
+        <div className="sim-card-badge">DC MOTOR</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Motor"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        {/* Animated Motor Fan Blade */}
+        <div className="sim-motor-visual">
+          <div
+            className={`sim-motor-rotor ${isSpinning ? 'spinning' : ''} ${motorState.direction}`}
+            style={{
+              animationDuration: isSpinning ? `${spinSpeedSec}s` : '0s'
+            }}
+          >
+            <div className="sim-motor-blade b1" />
+            <div className="sim-motor-blade b2" />
+            <div className="sim-motor-center" />
+          </div>
+          <div className="sim-motor-readout">
+            <div className="sim-motor-speed">
+              <strong>{motorState.percentage}%</strong> Speed
+            </div>
+            <div className="sim-sensor-subtext">{motorState.direction.toUpperCase()}</div>
+          </div>
+        </div>
+
+        <input
+          type="range"
+          min="0"
+          max="255"
+          step="5"
+          value={motorState.speed}
+          onChange={(e) => handleSpeedChange(parseInt(e.target.value, 10))}
+          className="sim-slider"
+          title={`Speed: ${motorState.speed} (0 - 255 PWM)`}
+        />
+
+        <div className="sim-pot-presets">
+          <button
+            type="button"
+            className="sim-preset-btn"
+            onClick={() => handleSpeedChange(0)}
+            title="Stop motor"
+          >
+            Stop (0%)
+          </button>
+          <button
+            type="button"
+            className="sim-preset-btn"
+            onClick={() => handleSpeedChange(128)}
+            title="Set half speed"
+          >
+            50%
+          </button>
+          <button
+            type="button"
+            className="sim-preset-btn"
+            onClick={() => handleSpeedChange(255)}
+            title="Set full speed"
+          >
+            100%
+          </button>
+        </div>
+
+        <div className="sim-card-control-dual">
+          <div className="sim-card-control">
+            <label htmlFor={`pwm-pin-${config.id}`}>PWM Speed</label>
+            <select
+              id={`pwm-pin-${config.id}`}
+              value={config.enablePin}
+              onChange={(e) => handlePinChange('enablePin', e.target.value)}
+            >
+              {DIGITAL_PIN_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  D{p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sim-card-control">
+            <label htmlFor={`dir-select-${config.id}`}>Direction</label>
+            <select
+              id={`dir-select-${config.id}`}
+              value={motorState.direction}
+              onChange={(e) => handleDirectionChange(e.target.value as 'forward' | 'reverse' | 'stopped')}
+            >
+              <option value="forward">Forward (CW)</option>
+              <option value="reverse">Reverse (CCW)</option>
+              <option value="stopped">Stopped</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// -------------------------------------------------------------------------
+// Sensors (HC-SR04, PIR, LDR, DHT, Digital, Analog)
+// -------------------------------------------------------------------------
 
 interface UltrasonicCardProps {
   config: VirtualUltrasonicConfig
@@ -1064,7 +1773,6 @@ const DhtCard: React.FC<DhtCardProps> = ({ config, engine, onUpdate, onRemove })
       </div>
 
       <div className="sim-card-body">
-        {/* Temperature Section */}
         <div className="sim-dht-section">
           <div className="sim-pot-readout">
             <span className="sim-sensor-label">TEMPERATURE</span>
@@ -1085,7 +1793,6 @@ const DhtCard: React.FC<DhtCardProps> = ({ config, engine, onUpdate, onRemove })
           />
         </div>
 
-        {/* Humidity Section */}
         <div className="sim-dht-section">
           <div className="sim-pot-readout">
             <span className="sim-sensor-label">HUMIDITY</span>

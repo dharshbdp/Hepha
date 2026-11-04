@@ -41,6 +41,11 @@ export type VirtualComponentType =
   | 'pir'
   | 'ldr'
   | 'dht'
+  | 'servo'
+  | 'relay'
+  | 'rgb_led'
+  | 'buzzer'
+  | 'dc_motor'
   | 'digital_sensor'
   | 'analog_sensor'
 
@@ -120,6 +125,44 @@ export interface VirtualDhtConfig extends BaseVirtualComponentConfig {
   humidityPercent: number
 }
 
+export interface VirtualServoConfig extends BaseVirtualComponentConfig {
+  type: 'servo'
+  pin: string
+  currentAngle?: number // 0 - 180 degrees (default 90)
+}
+
+export interface VirtualRelayConfig extends BaseVirtualComponentConfig {
+  type: 'relay'
+  pin: string
+  activeLow?: boolean // default false (Active-HIGH)
+  isEnergized?: boolean
+}
+
+export interface VirtualRgbLedConfig extends BaseVirtualComponentConfig {
+  type: 'rgb_led'
+  redPin: string
+  greenPin: string
+  bluePin: string
+  commonAnode?: boolean // default false (Common Cathode)
+}
+
+export interface VirtualBuzzerConfig extends BaseVirtualComponentConfig {
+  type: 'buzzer'
+  pin: string
+  mode?: 'active' | 'passive'
+  frequencyHz?: number // default 2000 Hz
+  isPlaying?: boolean
+}
+
+export interface VirtualDcMotorConfig extends BaseVirtualComponentConfig {
+  type: 'dc_motor'
+  enablePin: string // PWM speed pin
+  in1Pin?: string // Direction pin 1
+  in2Pin?: string // Direction pin 2
+  speed?: number // 0 - 255
+  direction?: 'forward' | 'reverse' | 'stopped'
+}
+
 export type VirtualComponentConfig =
   | VirtualLedConfig
   | VirtualButtonConfig
@@ -130,6 +173,11 @@ export type VirtualComponentConfig =
   | VirtualPirConfig
   | VirtualLdrConfig
   | VirtualDhtConfig
+  | VirtualServoConfig
+  | VirtualRelayConfig
+  | VirtualRgbLedConfig
+  | VirtualBuzzerConfig
+  | VirtualDcMotorConfig
 
 export interface VirtualCircuitConfig {
   boardId: string
@@ -204,6 +252,17 @@ export type Instruction =
     }
   | { op: 'SERVO_WRITE'; pin: string; angleExpr: Expr; blockId?: string }
   | { op: 'RELAY_WRITE'; pin: string; stateExpr: Expr; blockId?: string }
+  | { op: 'TONE'; pin: string; frequencyExpr: Expr; durationMsExpr?: Expr; blockId?: string }
+  | { op: 'NO_TONE'; pin: string; blockId?: string }
+  | {
+      op: 'NEOPIXEL_SET_COLOR'
+      pin: string
+      pixelExpr: Expr
+      redExpr: Expr
+      greenExpr: Expr
+      blueExpr: Expr
+      blockId?: string
+    }
 
 export interface CompiledSimulationProgram {
   boardId: string

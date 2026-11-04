@@ -44,8 +44,8 @@ The simulation subsystem evolves along two architectural axes:
 | **v0.1** | LED Simulation & Core Runtime | **Completed** | Virtual board, GPIO registers, run/pause/step controls, virtual LED |
 | **v0.2** | Interactive Inputs & Stateful Hardware | **Completed** | Push buttons (pull-up/down), 10-bit ADC potentiometer, dynamic inspector |
 | **v0.3** | Environmental & Complex Sensors | **Completed** | Ultrasonic (HC-SR04), PIR motion, DHT11/22, LDR light sensor |
-| **v0.4** | Actuators, Sound & Color | **Next** | Servo motor, DC motor, Piezo buzzer, RGB LED, Relay |
-| **v0.5** | Virtual Breadboard & Circuit Wiring | Planned | 2D canvas, drag-and-drop, wiring netlist, auto-pin mapping |
+| **v0.4** | Actuators, Sound & Color | **Completed** | Servo motor, DC motor, Piezo buzzer, RGB LED, Relay |
+| **v0.5** | Virtual Breadboard & Circuit Wiring | **Next** | 2D canvas, drag-and-drop, wiring netlist, auto-pin mapping |
 | **v0.6** | Electrical Validation & Diagnostics | Planned | Short circuits, missing grounds, reverse polarity, LED resistor checks |
 | **v0.7** | Protocols, Buses & Interrupts | Planned | I2C, SPI, UART, PWM duty cycles, external and timer interrupts |
 | **v0.8** | Event Timeline & Trace Debugging | Planned | Time-stamped GPIO change graph, sensor event stream, serial timeline |
@@ -82,12 +82,27 @@ The foundation of the simulator. Rather than decorative animations, every compon
   - Ambient lux slider (0 - 1000 Lux) with preset buttons (Dark, Room, Desk, Sun).
   - Physically modeled GL5528 photocell with 10k pull-down voltage divider formula feeding ADC (0-1023) and percentage (0-100%) to `sensor_light_ldr` blocks.
 
-#### Upcoming Actuators & Outputs (v0.4)
-- **Servo Motor**: Simulated shaft angle (0° to 180°) dynamically responding to PWM pulse widths (544 µs – 2400 µs).
-- **DC Motor**: Bidirectional rotational speed and direction responding to H-Bridge or transistor driver inputs.
-- **Piezo Buzzer**: Tone frequency and duration simulation with visual waveform/audio tone synthesis.
-- **RGB LED**: Independent 3-channel PWM duty cycle mixing (Red, Green, Blue pins) with live color swatch rendering.
-- **Relay**: Single-pole double-throw (SPDT) state switching with simulated coil activation delay and contact clicking.
+#### Implemented Actuators, Sound & Color (v0.4)
+- **Servo Motor**:
+  - Rotating servo horn dial (0° to 180°) dynamically responding to program execution and interactive slider.
+  - Standard RC pulse duration modeling ($544\,\mu\text{s} \text{ at } 0^\circ \text{ to } 2400\,\mu\text{s} \text{ at } 180^\circ$) with preset buttons.
+  - Executes `actuator_servo` and `SERVO_WRITE` instructions.
+- **Relay Switch**:
+  - Single-pole double-throw (SPDT) electromechanical relay with coil status indicator and animated contact schematic.
+  - Configurable Active-HIGH vs Active-LOW logic levels with NO (normally open) and NC (normally closed) contact states.
+  - Executes `actuator_relay` and `RELAY_WRITE` instructions.
+- **RGB LED**:
+  - Independent 3-channel PWM duty cycle color mixing (Red, Green, Blue pins) with live blended color swatch rendering.
+  - Common Cathode vs Common Anode polarity inversion and `#RRGGBB` hex readout.
+  - Executes `neopixel_set_color` and `NEOPIXEL_SET_COLOR` instructions.
+- **Piezo Buzzer**:
+  - Audio tone and variable frequency tracking ($20\text{--}20000\,\text{Hz}$) with animated sound wave visualizer.
+  - Supports both passive buzzer frequency generation and active buzzer HIGH/LOW beeping.
+  - Executes `TONE`, `NO_TONE`, and digital buzzer actuation.
+- **DC Motor**:
+  - Rotating rotor visualizer with variable RPM animation matching PWM speed ($0\text{--}255$ / percentage).
+  - Dual-pin H-Bridge logic (`in1Pin`, `in2Pin`) supporting forward (CW), reverse (CCW), and stopped (brake) states.
+  - Responds to `enablePin` PWM writes and direction pins.
 
 ---
 

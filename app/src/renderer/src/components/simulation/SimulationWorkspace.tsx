@@ -253,6 +253,57 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
           humidityPercent: 50
         }
         break
+      case 'servo':
+        newComp = {
+          id: `servo_${Date.now()}`,
+          type: 'servo',
+          name: `Servo ${count}`,
+          pin: '9',
+          currentAngle: 90
+        }
+        break
+      case 'relay':
+        newComp = {
+          id: `relay_${Date.now()}`,
+          type: 'relay',
+          name: `Relay ${count}`,
+          pin: '7',
+          activeLow: false
+        }
+        break
+      case 'rgb_led':
+        newComp = {
+          id: `rgb_${Date.now()}`,
+          type: 'rgb_led',
+          name: `RGB LED ${count}`,
+          redPin: '9',
+          greenPin: '10',
+          bluePin: '11',
+          commonAnode: false
+        }
+        break
+      case 'buzzer':
+        newComp = {
+          id: `bz_${Date.now()}`,
+          type: 'buzzer',
+          name: `Buzzer ${count}`,
+          pin: '8',
+          mode: 'passive',
+          frequencyHz: 2000
+        }
+        break
+      case 'dc_motor':
+        newComp = {
+          id: `dcm_${Date.now()}`,
+          type: 'dc_motor',
+          name: `DC Motor ${count}`,
+          enablePin: '6',
+          in1Pin: '7',
+          in2Pin: '8',
+          speed: 0,
+          direction: 'stopped'
+        }
+        break
     }
 
     const updated = [...components, newComp]

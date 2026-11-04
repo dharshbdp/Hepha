@@ -74,7 +74,7 @@ Hepha is a visual IoT development environment for building, translating, compili
 - [ ] Improve code-to-block fidelity reporting and handling of unsupported language constructs.
 - [ ] Expand board and component profiles through a documented, testable extension format.
 - [ ] Add reusable project tests and sensor-input test fixtures.
-- [ ] Explore simulation for supported blocks and peripherals, clearly marking what is simulated versus real.
+- [ ] Explore simulation for supported blocks and peripherals, clearly marking what is simulated versus real. *(See [SIMULATION_ROADMAP.md](./SIMULATION_ROADMAP.md) for the dedicated simulation milestones v0.1 to v1.0)*
 - [ ] Explore hardware-in-the-loop workflows where reliable board-specific support exists.
 - [ ] Investigate richer debugging workflows where the target MCU and toolchain support them.
 

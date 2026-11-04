@@ -1,0 +1,188 @@
+# Hepha — Simulation Subsystem Roadmap
+
+> **Status:** Active Evolution Roadmap  
+> **Scope:** Independent simulation milestones (v0.1 to v1.0) advancing Hepha's virtual hardware, circuit modeling, and simulation engine.
+
+---
+
+## 1. Vision & Architecture
+
+Hepha's simulation engine allows developers, educators, and makers to design, test, and debug embedded IoT logic entirely in software before touching physical hardware.
+
+The simulation subsystem evolves along two architectural axes:
+1. **From Component Workbench to True Circuit Workspace**: Transitioning from slot-based component cards to an interactive 2D breadboard circuit builder with a genuine underlying electrical netlist and connectivity model.
+2. **From Interpreted Visual Logic to Native Firmware Execution**: Progressing from interpreting Blockly instructions in an event-driven virtual runtime to compiling C++ sketches and executing binary firmware inside cycle-accurate microcontroller simulators.
+
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│                        HEPHA SIMULATION SUBSYSTEM                      │
+├────────────────────────────────────────────────────────────────────────┤
+│  [UI Layer]                                                            │
+│  Interactive Breadboard Canvas • Component Palette • Wiring Inspector  │
+│  GPIO Register Monitor • Oscilloscope / Serial Stream • Event Timeline │
+├────────────────────────────────────────────────────────────────────────┤
+│  [Circuit Intelligence Layer]                                          │
+│  Netlist Solver • Short-Circuit Guard • Floating Pin & Polarity Checks │
+│  Missing Resistor Warnings • Voltage Domain Compatibility Validation   │
+├────────────────────────────────────────────────────────────────────────┤
+│  [Simulation Engine Layer]                                             │
+│  ┌──────────────────────────────────┬────────────────────────────────┐ │
+│  │ Tier 1: Virtual Runtime (v0.1-v0.8) │ Tier 2: Firmware Engine (v0.9+)│ │
+│  │ - Interpreted Blockly AST / IR   │ - Compiled C++ ELF/HEX Binary  │ │
+│  │ - Virtual Board & GPIO Registers │ - Wokwi / AVR8js / Renode Core │ │
+│  │ - Deterministic Virtual Clock    │ - Cycle-accurate peripherals   │ │
+│  └──────────────────────────────────┴────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 2. Milestone Sequence
+
+| Milestone | Deliverable | Status | Focus |
+| :--- | :--- | :---: | :--- |
+| **v0.1** | LED Simulation & Core Runtime | **Completed** | Virtual board, GPIO registers, run/pause/step controls, virtual LED |
+| **v0.2** | Interactive Inputs & Stateful Hardware | **Completed** | Push buttons (pull-up/down), 10-bit ADC potentiometer, dynamic inspector |
+| **v0.3** | Environmental & Complex Sensors | **Next** | Ultrasonic (HC-SR04), PIR motion, DHT11/22, LDR light sensor |
+| **v0.4** | Actuators, Sound & Color | Planned | Servo motor, DC motor, Piezo buzzer, RGB LED, Relay |
+| **v0.5** | Virtual Breadboard & Circuit Wiring | Planned | 2D canvas, drag-and-drop, wiring netlist, auto-pin mapping |
+| **v0.6** | Electrical Validation & Diagnostics | Planned | Short circuits, missing grounds, reverse polarity, LED resistor checks |
+| **v0.7** | Protocols, Buses & Interrupts | Planned | I2C, SPI, UART, PWM duty cycles, external and timer interrupts |
+| **v0.8** | Event Timeline & Trace Debugging | Planned | Time-stamped GPIO change graph, sensor event stream, serial timeline |
+| **v0.9** | Firmware-Level Execution Prototype | Planned | Research and integration of Wokwi/Renode for compiled Arduino C++ |
+| **v1.0** | Mature Simulation Subsystem | Planned | Production-grade unified circuit solver, firmware engine, full exports |
+
+---
+
+## 3. Phase-Wise Details
+
+### Phase 1: Interactive Components & Stateful Virtual Hardware (v0.1 – v0.4)
+
+The foundation of the simulator. Rather than decorative animations, every component maintains genuine electrical and digital state that drives the simulation loop.
+
+#### Implemented (v0.1 & v0.2)
+- **Virtual Board & Clock**: Microsecond-resolution deterministic virtual clock, independent of host UI tick rate.
+- **GPIO Register Inspector**: Real-time visualization of pin modes (`INPUT`, `OUTPUT`, `INPUT_PULLUP`, `ANALOG_INPUT`), digital states (`HIGH`/`LOW`), analog readings (`0–1023`), and computed voltages.
+- **LED Component**: Stateful virtual LED with configurable pin and visual luminance.
+- **Push Button**: Interactive momentary and latching push button supporting external pull-down (active-HIGH), external pull-up (active-LOW), and internal pull-up modes. Dynamically alters executing Blockly programs.
+- **Potentiometer**: 10-bit analog potentiometer with responsive slider, 0–1023 ADC clamping, linear 5V ADC-to-voltage conversion, and direct feedback into simulated `analogRead()` instructions.
+
+#### Upcoming Sensors (v0.3)
+Add each component with comprehensive unit tests and electrical state representations:
+- **Ultrasonic Sensor (HC-SR04)**:
+  - Adjustable obstacle distance slider (2 cm to 400 cm).
+  - Accurate trigger pulse timing and echo pulse duration calculation based on speed of sound ($t = \frac{2d}{340\,\text{m/s}}$).
+  - Compatible with `pulseIn()` Blockly blocks.
+- **PIR Motion Sensor**:
+  - Interactive motion toggle button with simulated trigger hold and cooldown timers.
+  - Active-HIGH digital input signal to assigned pin.
+- **DHT11 / DHT22 Sensor**:
+  - Dual sliders for temperature (-40°C to 80°C) and relative humidity (0% to 100%).
+  - Single-wire custom digital protocol emulation or synthetic block register read.
+- **LDR (Light Dependent Resistor)**:
+  - Ambient lux slider mapped to analog voltage divider calculation.
+  - Output to configured analog pin (A0–A5).
+
+#### Upcoming Actuators & Outputs (v0.4)
+- **Servo Motor**: Simulated shaft angle (0° to 180°) dynamically responding to PWM pulse widths (544 µs – 2400 µs).
+- **DC Motor**: Bidirectional rotational speed and direction responding to H-Bridge or transistor driver inputs.
+- **Piezo Buzzer**: Tone frequency and duration simulation with visual waveform/audio tone synthesis.
+- **RGB LED**: Independent 3-channel PWM duty cycle mixing (Red, Green, Blue pins) with live color swatch rendering.
+- **Relay**: Single-pole double-throw (SPDT) state switching with simulated coil activation delay and contact clicking.
+
+---
+
+### Phase 2: Virtual Circuit Builder & Breadboard Wiring (v0.5)
+
+Evolve from a slot-based hardware workbench into an interactive schematic/breadboard canvas.
+
+```text
+       VIRTUAL CIRCUIT WORKSPACE
+
+  ┌──────────────────────────────────────┐
+  │                                      │
+  │       ┌──────────────┐               │
+  │       │  ARDUINO UNO │               │
+  │       │              │               │
+  │       │ D13      5V  ├──────┐        │
+  │       │ GND          │      │        │
+  │       └──────────────┘      │        │
+  │                             │        │
+  │                         ┌───┴───┐    │
+  │                         │  LED  │    │
+  │                         └───┬───┘    │
+  │                             │        │
+  │                          RESISTOR    │
+  │                             │        │
+  │                            GND       │
+  │                                      │
+  └──────────────────────────────────────┘
+```
+
+#### Key Capabilities
+- **2D Visual Canvas**: Pan and zoom workbench with crisp vector representations of microcontrollers (Arduino Uno, Nano, ESP32, RP2040) and peripheral components.
+- **Half-size & Full-size Breadboard**: Tied power rails (VCC/GND) and tie-strip connectivity columns (a-b-c-d-e, f-g-h-i-j).
+- **Interactive Wiring**: Click-to-route color-coded jumper wires between board pins, breadboard tie points, and component leads.
+- **Underlying Netlist Model**: An electrical node graph tracking pin interconnections, component terminals, and voltage rails.
+- **Automatic Pin Synchronization**: Wires automatically update Blockly pin configurations and detect unassigned or floating connections.
+
+---
+
+### Phase 3: Circuit Intelligence & Electrical Validation (v0.6)
+
+Hepha should understand and audit the circuit, not merely render it visually.
+
+#### Diagnostic Checks
+- **Pin Collisions & Overuse**: Multiple active outputs driving the same net, or incompatible pin functions (e.g., analog read on digital-only pin).
+- **Short-Circuit Detection**: Direct 5V/3.3V to GND connections without load impedance.
+- **Missing Ground & Floating Nodes**: Detecting ungrounded loads or inputs with indeterminate floating voltages.
+- **Current & Resistor Safeguards**: Flagging bare LEDs connected directly to power rails without current-limiting series resistors.
+- **Polarity Inversions**: Alerting reverse-biased diodes, electrolytic capacitors, or reversed IC power pins.
+- **Voltage Domain Mismatches**: Warning when 5V logic signals are fed into 3.3V-only pins (e.g., ESP32 / RP2040 GPIO).
+- **Circuit Solver Exploration**: Evaluate embedding lightweight nodal analysis / SPICE engines (e.g., lcapy, ngspice-wasm, or custom nodal resistance solver) for analog circuits.
+
+---
+
+### Phase 4: Advanced Protocols, Bus Simulation & Observability (v0.7 – v0.8)
+
+#### Bus & Communication Simulation (v0.7)
+- **I2C Protocol Simulation**: 7-bit addressing, master-slave acknowledge bits, multi-byte register read/write sequences for OLED displays (SSD1306) and sensors (BME280).
+- **SPI Simulation**: High-speed synchronous peripheral interface with MOSI, MISO, SCK, and CS line handling.
+- **UART / Multiple Serials**: SoftwareSerial and secondary hardware UART channels simulating bidirectional data streams.
+- **Interrupts**: Edge-triggered external interrupts (`attachInterrupt` on RISING/FALLING/CHANGE) and timer interrupt callbacks.
+- **Hardware PWM Timers**: Cycle-accurate frequency and duty-cycle generation for motor controllers and audio.
+
+#### Event Timeline & Observability (v0.8)
+- **Timeline Strip**: Interactive multi-track timeline recording digital transitions, analog curves, serial messages, and block execution events.
+- **State Scrubbing**: Step backwards and forwards through virtual time to diagnose transient glitches.
+- **Execution Breakpoints**: Pause simulation upon specific pin state changes or serial print conditions.
+
+---
+
+### Phase 5: Firmware-Level Simulation (v0.9 – v1.0)
+
+Bridging visual logic with real compiled firmware execution.
+
+#### Two-Tier Execution Model
+1. **Tier 1 (Blockly Interpretation)**: Instant, zero-compile execution for rapid iterative visual learning.
+2. **Tier 2 (Binary Firmware Emulation)**:
+   - Generate standard Arduino C++ code from Blockly or code editor.
+   - Invoke `arduino-cli` to compile into an AVR / Xtensa / ARM ELF/HEX binary.
+   - Launch binary inside an embedded emulator (evaluating **Wokwi Elements / AVR8js**, **Renode**, or **Simavr**).
+   - Bridge emulator GPIO, UART, and timer events directly to Hepha's virtual breadboard and circuit components.
+
+#### Research & Decision Gates
+- Evaluate licensing and bundle footprint of candidate engines:
+  - **AVR8js**: Fast, lightweight JavaScript AVR emulator ideal for Arduino Uno/Nano.
+  - **Wokwi Custom Chip / Engine API**: Feature-rich, supports ESP32, RP2040, and AVR.
+  - **Renode**: Industrial multi-architecture simulator with deep hardware bus fidelity.
+- Benchmark startup latency, memory overhead, and communication bandwidth between Electron Main and the simulator process.
+
+---
+
+## 4. Design & Engineering Principles
+
+1. **Strict Monochromatic Aesthetic**: Maintain Hepha's cohesive slate/zinc monochromatic visual style. Interactive inputs and wires use subtle, high-contrast indicators without gaudy multi-color clutter.
+2. **Sandboxed Execution**: Virtual hardware and simulation state run in an isolated execution sandbox, completely separated from physical COM port handlers and real flashing toolchains.
+3. **No Decorative Placeholders**: Every UI element must be backed by true simulation logic or electrical rules. If a component is displayed, its state must affect or be affected by program execution.
+4. **Deterministic & Testable**: Simulation behavior must be 100% reproducible across test runs, independent of operating system or host CPU performance.

@@ -54,7 +54,7 @@ All roadmap milestones (**v0.1**, **v0.2**, **v0.3**, **v0.4**, **v0.5**, **v0.6
   - **Automated CI/CD Release Pipeline**: GitHub Actions workflow triggered on version tags building and publishing cross-platform release artifacts automatically.
   - **Offline-First Architecture**: 100% bundled offline Blockly libraries, starter projects, and embedded toolchain fallback without external CDN dependencies.
 
-For the complete multi-phase architecture and development log, refer to [ROADMAP.md](./ROADMAP.md).
+For the complete multi-phase architecture and development log, refer to [ROADMAP.md](./ROADMAP.md). For the simulation engine roadmap and virtual hardware milestones, refer to [SIMULATION_ROADMAP.md](./SIMULATION_ROADMAP.md).
 
 ---
 
@@ -70,6 +70,23 @@ For the complete multi-phase architecture and development log, refer to [ROADMAP
 - **v1.0**: Production Packaging and Polished Release (Completed)
 
 See [ROADMAP.md](./ROADMAP.md) for detailed tasks and architecture breakdown.
+
+---
+
+## Simulation Subsystem Roadmap (Active)
+
+- **v0.1**: LED Simulation & Core Runtime (Completed)
+- **v0.2**: Interactive Inputs & Stateful Virtual Hardware (Completed)
+- **v0.3**: Environmental & Complex Sensors (Next)
+- **v0.4**: Actuators, Sound & Color (Planned)
+- **v0.5**: Virtual Breadboard & Circuit Wiring (Planned)
+- **v0.6**: Electrical Validation & Circuit Diagnostics (Planned)
+- **v0.7**: Protocols, Buses & Interrupts (Planned)
+- **v0.8**: Event Timeline & Trace Debugging (Planned)
+- **v0.9**: Firmware-Level Execution Prototype (Planned)
+- **v1.0**: Mature Simulation Subsystem (Planned)
+
+See [SIMULATION_ROADMAP.md](./SIMULATION_ROADMAP.md) for detailed phases, component models, and virtual execution tiers.
 
 ---
 

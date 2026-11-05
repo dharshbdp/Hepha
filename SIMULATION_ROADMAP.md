@@ -45,8 +45,8 @@ The simulation subsystem evolves along two architectural axes:
 | **v0.2** | Interactive Inputs & Stateful Hardware | **Completed** | Push buttons (pull-up/down), 10-bit ADC potentiometer, dynamic inspector |
 | **v0.3** | Environmental & Complex Sensors | **Completed** | Ultrasonic (HC-SR04), PIR motion, DHT11/22, LDR light sensor |
 | **v0.4** | Actuators, Sound & Color | **Completed** | Servo motor, DC motor, Piezo buzzer, RGB LED, Relay |
-| **v0.5** | Virtual Breadboard & Circuit Wiring | **Next** | 2D canvas, drag-and-drop, wiring netlist, auto-pin mapping |
-| **v0.6** | Electrical Validation & Diagnostics | Planned | Short circuits, missing grounds, reverse polarity, LED resistor checks |
+| **v0.5** | Virtual Breadboard & Circuit Wiring | **Completed** | 2D canvas, drag-and-drop, wiring netlist, auto-pin mapping |
+| **v0.6** | Electrical Validation & Diagnostics | **Next** | Short circuits, missing grounds, reverse polarity, LED resistor checks |
 | **v0.7** | Protocols, Buses & Interrupts | Planned | I2C, SPI, UART, PWM duty cycles, external and timer interrupts |
 | **v0.8** | Event Timeline & Trace Debugging | Planned | Time-stamped GPIO change graph, sensor event stream, serial timeline |
 | **v0.9** | Firmware-Level Execution Prototype | Planned | Research and integration of Wokwi/Renode for compiled Arduino C++ |
@@ -133,12 +133,15 @@ Evolve from a slot-based hardware workbench into an interactive schematic/breadb
   └──────────────────────────────────────┘
 ```
 
-#### Key Capabilities
-- **2D Visual Canvas**: Pan and zoom workbench with crisp vector representations of microcontrollers (Arduino Uno, Nano, ESP32, RP2040) and peripheral components.
-- **Half-size & Full-size Breadboard**: Tied power rails (VCC/GND) and tie-strip connectivity columns (a-b-c-d-e, f-g-h-i-j).
-- **Interactive Wiring**: Click-to-route color-coded jumper wires between board pins, breadboard tie points, and component leads.
-- **Underlying Netlist Model**: An electrical node graph tracking pin interconnections, component terminals, and voltage rails.
-- **Automatic Pin Synchronization**: Wires automatically update Blockly pin configurations and detect unassigned or floating connections.
+#### Implemented Key Capabilities (v0.5)
+- **2D Visual Canvas & View Switcher**: Instant switching between "Circuit Breadboard" (interactive wiring canvas) and "Component Cards" (workbench view) in `SimulationWorkspace`.
+- **Arduino Uno R3 Vector Model**: Accurate board vector graphics with interactive pin sockets (D0–D13, Power 5V/3.3V/GND, Analog A0–A5), built-in D13 LED (L), and power indicators.
+- **Half-Size 400-Point Breadboard**: Dual power rails (+ / -), 30 terminal rows (a-e and f-j separated by center trough), and dynamic internal metal strip continuity illumination on hover.
+- **Interactive Jumper Wires**: Click-to-route natural cubic Bezier jumper wires with wire color palette (Red 5V, Black GND, Blue, Yellow, Green, Orange 3.3V, Purple, White) and real-time cursor drafting.
+- **Underlying Netlist Model (`CircuitNetlistEngine`)**: Electrical node graph tracking pin interconnections, component terminals, internal breadboard buses, and voltage rails.
+- **Automatic Pin Synchronization**: Jumper wires automatically deduce and update MCU pin mappings for LEDs, buttons, potentiometers, ultrasonic sensors, servos, relays, RGB LEDs, buzzers, and DC motors.
+- **Real-Time Active Signal Animation**: Wires and terminal sockets carrying active HIGH or PWM voltage glow and animate a moving energy pulse during simulation runtime.
+- **Circuit Safety Auditing**: Detects direct 5V-to-GND fatal short circuits, LED missing series resistors, and reverse polarity.
 
 ---
 

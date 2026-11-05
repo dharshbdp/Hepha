@@ -179,9 +179,64 @@ export type VirtualComponentConfig =
   | VirtualBuzzerConfig
   | VirtualDcMotorConfig
 
+// -------------------------------------------------------------------------
+// Phase 2: Virtual Circuit Builder & Netlist Types
+// -------------------------------------------------------------------------
+
+export type WireColor =
+  | '#ef4444' // Red (5V / Power)
+  | '#18181b' // Black (GND)
+  | '#3b82f6' // Blue (Signal)
+  | '#eab308' // Yellow (Signal)
+  | '#22c55e' // Green (Signal)
+  | '#f97316' // Orange (3.3V)
+  | '#a855f7' // Purple
+  | '#f4f4f5' // White
+
+export interface CircuitWire {
+  id: string
+  fromTerminal: string // e.g. "board:13", "bb:10a", "comp:led_1:anode"
+  toTerminal: string   // e.g. "bb:10b", "board:GND_1"
+  color: WireColor
+}
+
+export interface CircuitComponentPlacement {
+  componentId: string
+  x: number
+  y: number
+  rotation?: number // in degrees (0, 90, 180, 270)
+  attachedToBreadboard?: {
+    rowStart: number
+    section: 'top' | 'bottom' | 'straddle'
+  }
+}
+
+export type ElectricalNetType = 'VCC_5V' | 'VCC_3V3' | 'GND' | 'GPIO' | 'ANALOG' | 'FLOATING'
+
+export interface ElectricalNet {
+  id: string
+  type: ElectricalNetType
+  terminals: Set<string>
+  mcuPin?: string // mapped MCU pin if any (e.g. "13", "A0")
+  voltage?: number // estimated / live voltage
+  isEnergized?: boolean // whether this net is currently carrying HIGH / active voltage
+}
+
+export interface CircuitValidationIssue {
+  id: string
+  severity: 'error' | 'warning' | 'info'
+  title: string
+  message: string
+  componentId?: string
+  terminals?: string[]
+}
+
 export interface VirtualCircuitConfig {
   boardId: string
   components: VirtualComponentConfig[]
+  wires?: CircuitWire[]
+  placements?: Record<string, CircuitComponentPlacement>
+  viewMode?: 'workbench' | 'circuit'
 }
 
 // -------------------------------------------------------------------------

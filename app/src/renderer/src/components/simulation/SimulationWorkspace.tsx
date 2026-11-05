@@ -22,6 +22,8 @@ import { ComponentWorkbench } from './ComponentWorkbench'
 import { GpioInspector } from './GpioInspector'
 import { VirtualSerialMonitor } from './VirtualSerialMonitor'
 import { SimulationDiagnostics } from './SimulationDiagnostics'
+import { CircuitWorkspace } from './circuit'
+import type { CircuitWire } from '@simulator'
 
 interface SimulationWorkspaceProps {
   workspaceRef: React.RefObject<Blockly.WorkspaceSvg | null>
@@ -70,6 +72,11 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
   const [diagnostics, setDiagnostics] = useState<SimulationDiagnostic[]>([])
   const [activeInspectorTab, setActiveInspectorTab] = useState<'gpio' | 'serial' | 'diag'>('gpio')
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false)
+  const [viewMode, setViewMode] = useState<'circuit' | 'workbench'>(() => circuitConfig?.viewMode || 'circuit')
+  const [wires, setWires] = useState<CircuitWire[]>(() => circuitConfig?.wires || [
+    { id: 'w_init_1', fromTerminal: 'board:13', toTerminal: 'bb:15a', color: '#3b82f6' },
+    { id: 'w_init_2', fromTerminal: 'bb:16a', toTerminal: 'board:GND_1', color: '#18181b' }
+  ])
 
   // Subscribe to engine events
   useEffect(() => {
@@ -403,17 +410,92 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
 
       {/* Main Simulation Viewport: Dual Column Layout */}
       <div className="sim-main-viewport">
-        {/* Left Column: Interactive Component Workbench */}
+        {/* Left Column: Interactive Circuit Canvas or Component Workbench */}
         <section className="sim-left-pane">
-          <ComponentWorkbench
-            engine={engine}
-            components={components}
-            onUpdateComponent={handleUpdateComponent}
-            onRemoveComponent={handleRemoveComponent}
-            onAddComponent={handleAddComponent}
-            isAddModalOpen={isAddModalOpen}
-            setIsAddModalOpen={setIsAddModalOpen}
-          />
+          <div className="sim-view-mode-tabs">
+            <button
+              type="button"
+              className={`sim-view-tab-btn ${viewMode === 'circuit' ? 'active' : ''}`}
+              onClick={() => {
+                setViewMode('circuit')
+                onCircuitConfigChange?.({
+                  boardId,
+                  components,
+                  wires,
+                  viewMode: 'circuit'
+                })
+              }}
+              title="Interactive 2D breadboard and Arduino wiring canvas"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="2" y="2" width="20" height="8" rx="2" />
+                <rect x="2" y="14" width="20" height="8" rx="2" />
+                <line x1="6" y1="6" x2="6.01" y2="6" />
+                <line x1="6" y1="18" x2="6.01" y2="18" />
+              </svg>
+              <span>Circuit Breadboard</span>
+            </button>
+            <button
+              type="button"
+              className={`sim-view-tab-btn ${viewMode === 'workbench' ? 'active' : ''}`}
+              onClick={() => {
+                setViewMode('workbench')
+                onCircuitConfigChange?.({
+                  boardId,
+                  components,
+                  wires,
+                  viewMode: 'workbench'
+                })
+              }}
+              title="Slot-based interactive hardware component cards"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+              </svg>
+              <span>Component Cards</span>
+            </button>
+          </div>
+
+          {viewMode === 'circuit' ? (
+            <CircuitWorkspace
+              engine={engine}
+              components={components}
+              pins={pins}
+              wires={wires}
+              onUpdateComponent={handleUpdateComponent}
+              onRemoveComponent={handleRemoveComponent}
+              onAddComponent={handleAddComponent}
+              onWiresChange={(updatedWires) => {
+                setWires(updatedWires)
+                onCircuitConfigChange?.({
+                  boardId,
+                  components,
+                  wires: updatedWires,
+                  viewMode
+                })
+              }}
+              onAddDiagnostic={(diag) => {
+                setDiagnostics((prev) => {
+                  if (prev.some((d) => d.message === diag.message)) return prev
+                  return [...prev, diag]
+                })
+              }}
+              setIsAddModalOpen={setIsAddModalOpen}
+            />
+          ) : (
+            <ComponentWorkbench
+              engine={engine}
+              components={components}
+              onUpdateComponent={handleUpdateComponent}
+              onRemoveComponent={handleRemoveComponent}
+              onAddComponent={handleAddComponent}
+              isAddModalOpen={isAddModalOpen}
+              setIsAddModalOpen={setIsAddModalOpen}
+            />
+          )}
         </section>
 
         {/* Right Column: Tabbed Inspector (GPIO, Serial Monitor, Diagnostics) */}

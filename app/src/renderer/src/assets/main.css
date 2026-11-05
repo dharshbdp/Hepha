@@ -6299,3 +6299,188 @@ body.cf-resizing iframe {
   background: radial-gradient(circle, #a1a1aa, #52525b);
 }
 
+
+/* =========================================================================
+   Phase 2 (v0.5) Virtual Circuit Builder & Breadboard Wiring
+   ========================================================================= */
+
+.sim-view-mode-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background-color: var(--bg-header);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sim-view-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.sim-view-tab-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-surface-hover);
+}
+
+.sim-view-tab-btn.active {
+  color: var(--text-primary);
+  background-color: var(--bg-surface-active);
+  border-color: var(--border-subtle);
+  font-weight: 600;
+}
+
+/* Circuit Workspace Viewport */
+.sim-circuit-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-app);
+}
+
+.sim-circuit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sim-wire-palette {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-palette-title {
+  font-size: 9.5px;
+  font-weight: 700;
+  font-family: monospace;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.sim-wire-color-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #52525b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.1s ease;
+  position: relative;
+}
+
+.sim-wire-color-btn:hover {
+  transform: scale(1.15);
+  border-color: #a1a1aa;
+}
+
+.sim-wire-color-btn.active {
+  transform: scale(1.2);
+  border-color: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
+}
+
+.sim-color-tag {
+  font-size: 6px;
+  font-weight: 800;
+  font-family: monospace;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+.sim-circuit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-circuit-alert.error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background-color: #450a0a;
+  border: 1px solid #dc2626;
+  color: #fca5a5;
+  font-size: 10.5px;
+  font-weight: 600;
+  animation: pulse 1.5s infinite;
+}
+
+/* Canvas Area */
+.sim-canvas-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: auto;
+  background-color: #18181b;
+}
+
+.sim-circuit-canvas {
+  width: 100%;
+  min-width: 1000px;
+  height: 100%;
+  min-height: 600px;
+  display: block;
+}
+
+/* Terminal Tooltip */
+.sim-terminal-tooltip {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background-color: rgba(24, 24, 27, 0.9);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: monospace;
+  font-size: 10px;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+/* Wire Animations */
+@keyframes sim-wire-pulse {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.circuit-wire.selected path {
+  filter: drop-shadow(0 0 4px #60a5fa);
+}
+
+.terminal-target:hover circle:first-child {
+  stroke: #60a5fa;
+  stroke-width: 2px;
+}
+
+.bb-hole:hover circle:first-child {
+  stroke: #60a5fa;
+  stroke-width: 1.5px;
+}

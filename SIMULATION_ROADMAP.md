@@ -46,8 +46,8 @@ The simulation subsystem evolves along two architectural axes:
 | **v0.3** | Environmental & Complex Sensors | **Completed** | Ultrasonic (HC-SR04), PIR motion, DHT11/22, LDR light sensor |
 | **v0.4** | Actuators, Sound & Color | **Completed** | Servo motor, DC motor, Piezo buzzer, RGB LED, Relay |
 | **v0.5** | Virtual Breadboard & Circuit Wiring | **Completed** | 2D canvas, drag-and-drop, wiring netlist, auto-pin mapping |
-| **v0.6** | Electrical Validation & Diagnostics | **Next** | Short circuits, missing grounds, reverse polarity, LED resistor checks |
-| **v0.7** | Protocols, Buses & Interrupts | Planned | I2C, SPI, UART, PWM duty cycles, external and timer interrupts |
+| **v0.6** | Electrical Validation & Diagnostics | **Completed** | MNA DC solver, Resistor model, pin/rail shorts, voltage & polarity checks |
+| **v0.7** | Protocols, Buses & Interrupts | **Next** | I2C, SPI, UART, PWM duty cycles, external and timer interrupts |
 | **v0.8** | Event Timeline & Trace Debugging | Planned | Time-stamped GPIO change graph, sensor event stream, serial timeline |
 | **v0.9** | Firmware-Level Execution Prototype | Planned | Research and integration of Wokwi/Renode for compiled Arduino C++ |
 | **v1.0** | Mature Simulation Subsystem | Planned | Production-grade unified circuit solver, firmware engine, full exports |
@@ -149,14 +149,16 @@ Evolve from a slot-based hardware workbench into an interactive schematic/breadb
 
 Hepha should understand and audit the circuit, not merely render it visually.
 
-#### Diagnostic Checks
-- **Pin Collisions & Overuse**: Multiple active outputs driving the same net, or incompatible pin functions (e.g., analog read on digital-only pin).
-- **Short-Circuit Detection**: Direct 5V/3.3V to GND connections without load impedance.
-- **Missing Ground & Floating Nodes**: Detecting ungrounded loads or inputs with indeterminate floating voltages.
-- **Current & Resistor Safeguards**: Flagging bare LEDs connected directly to power rails without current-limiting series resistors.
-- **Polarity Inversions**: Alerting reverse-biased diodes, electrolytic capacitors, or reversed IC power pins.
-- **Voltage Domain Mismatches**: Warning when 5V logic signals are fed into 3.3V-only pins (e.g., ESP32 / RP2040 GPIO).
-- **Circuit Solver Exploration**: Evaluate embedding lightweight nodal analysis / SPICE engines (e.g., lcapy, ngspice-wasm, or custom nodal resistance solver) for analog circuits.
+#### Implemented Circuit Intelligence & Diagnostics (v0.6)
+- **Modified Nodal Analysis (MNA) DC Solver (`circuitSolver.ts`)**: Real nodal conductance & voltage-source incidence matrix solver (`solveCircuitMna`) with partial-pivoted Gaussian elimination, iterative piecewise-linear LED diode convergence, SPICE $G_{min}$ shunts, and floating subgraph detection. See [CIRCUIT_SOLVER_EVALUATION.md](docs/CIRCUIT_SOLVER_EVALUATION.md).
+- **Resistor Component & 4-Band Color Encoding**: Placeable axial Resistor (`VirtualResistorConfig`) on breadboard/workbench with live EIA 4-band color rings and configurable values (`220 Ω`, `330 Ω`, `1 kΩ`, `4.7 kΩ`, `10 kΩ`).
+- **Multi-Board Profiles (`VirtualBoard`)**: Dynamic pin capabilities, reference voltage (`5.0V` vs `3.3V`), 10/12-bit ADC scaling, and ESP32 input-only pin (`GPIO 34–39`) enforcement for Arduino Uno R3, ESP32 DevKit, and Raspberry Pi Pico.
+- **Pin Collisions & Resource Conflicts**: Detects shorted GPIO nets, multiple sensor output drivers, digital-only pins wired to analog sensors, input-only pins wired to outputs, and Uno Timer1 (Servo vs D9/D10) / Timer2 (Buzzer vs D3/D11) / UART (D0/D1) conflicts.
+- **Short-Circuit Detection**: Catches `5V`/`3.3V` to `GND`, `5V`-to-`3.3V`, breadboard `+`/`-` bus shorts, active `OUTPUT` pin shorts, and pressed pull-less button shorts.
+- **Missing Ground & Floating Nodes**: Flags ungrounded peripherals, unpowered/ungrounded breadboard rails, and isolated subcircuits with no DC path to ground.
+- **Current & Resistor Safeguards**: Traces passive resistor paths and solved MNA forward currents to detect bare LEDs/RGB LEDs without series current-limiting resistors.
+- **Polarity & Voltage Domain Validation**: Detects LED/Buzzer/RGB/Module reverse polarity, `5V` overvoltage into `3.3V` GPIOs (including HC-SR04 5V Echo warnings), `3.3V` undervoltage on 5V coils/servos, and GPIO high-current overdraw.
+- **Interactive Audit & Diagnostics UI**: Real-time Canvas Audit pill, MNA telemetry tooltip voltages, Selected Component quick inspector, and categorized Fix suggestions in `SimulationDiagnostics`.
 
 ---
 

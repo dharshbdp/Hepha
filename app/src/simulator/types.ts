@@ -12,10 +12,12 @@ export interface VirtualPin {
   name: string
   mode: PinMode
   digitalValue: DigitalValue
-  analogValue: number // 0 - 1023 (10-bit ADC for Arduino Uno)
+  analogValue: number // 0 - 1023 (10-bit ADC for Arduino Uno) or 0 - 4095 (12-bit)
   pwmValue: number // 0 - 255 (8-bit PWM)
   isPwmCapable: boolean
   isAnalogCapable: boolean
+  isInputOnly?: boolean
+  hasInternalPullup?: boolean
   lastChangedUs: number
 }
 
@@ -26,6 +28,7 @@ export interface BoardCapabilities {
   digitalPins: string[]
   analogPins: string[]
   pwmPins: string[]
+  inputOnlyPins?: string[]
   adcResolutionBits: number
 }
 
@@ -46,6 +49,7 @@ export type VirtualComponentType =
   | 'rgb_led'
   | 'buzzer'
   | 'dc_motor'
+  | 'resistor'
   | 'digital_sensor'
   | 'analog_sensor'
 
@@ -163,6 +167,12 @@ export interface VirtualDcMotorConfig extends BaseVirtualComponentConfig {
   direction?: 'forward' | 'reverse' | 'stopped'
 }
 
+export interface VirtualResistorConfig extends BaseVirtualComponentConfig {
+  type: 'resistor'
+  resistanceOhms: number // e.g., 220, 330, 1000, 4700, 10000
+  pin?: string // Optional associated pin when used on workbench card
+}
+
 export type VirtualComponentConfig =
   | VirtualLedConfig
   | VirtualButtonConfig
@@ -178,6 +188,7 @@ export type VirtualComponentConfig =
   | VirtualRgbLedConfig
   | VirtualBuzzerConfig
   | VirtualDcMotorConfig
+  | VirtualResistorConfig
 
 // -------------------------------------------------------------------------
 // Phase 2: Virtual Circuit Builder & Netlist Types
@@ -222,13 +233,55 @@ export interface ElectricalNet {
   isEnergized?: boolean // whether this net is currently carrying HIGH / active voltage
 }
 
+export type CircuitIssueCategory =
+  | 'short_circuit'
+  | 'pin_conflict'
+  | 'missing_ground'
+  | 'voltage_mismatch'
+  | 'reverse_polarity'
+  | 'missing_resistor'
+  | 'unsupported_combination'
+  | 'unconnected_pin'
+  | 'floating_node'
+  | 'overcurrent'
+
 export interface CircuitValidationIssue {
   id: string
   severity: 'error' | 'warning' | 'info'
+  category: CircuitIssueCategory
   title: string
   message: string
+  suggestedFix?: string
   componentId?: string
+  pins?: string[]
   terminals?: string[]
+}
+
+export interface SolvedNodeVoltage {
+  nodeId: number
+  voltage: number
+  isFloating: boolean
+  terminals: string[]
+}
+
+export interface SolvedComponentCurrent {
+  componentId: string
+  currentAmps: number
+  currentMa: number
+  voltageDrop: number
+  powerWatts: number
+  isOvercurrent?: boolean
+  isReverseBiased?: boolean
+}
+
+export interface MnaSolveResult {
+  converged: boolean
+  iterations: number
+  hasShortCircuit: boolean
+  terminalVoltages: Map<string, number>
+  floatingTerminals: Set<string>
+  componentCurrents: Map<string, SolvedComponentCurrent>
+  nodes: SolvedNodeVoltage[]
 }
 
 export interface VirtualCircuitConfig {

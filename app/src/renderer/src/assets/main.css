@@ -6484,3 +6484,253 @@ body.cf-resizing iframe {
   stroke: #60a5fa;
   stroke-width: 1.5px;
 }
+
+/* =========================================================================
+   Phase 3 (v0.6) Circuit Intelligence, Resistors, & MNA Solver UI
+   ========================================================================= */
+
+.sim-icon-resistor {
+  background: linear-gradient(90deg, #a1a1aa 0%, #d6c5a3 25%, #dc2626 42%, #78350f 58%, #d6c5a3 75%, #a1a1aa 100%);
+}
+
+.sim-resistor-visual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+
+.sim-resistor-lead {
+  height: 2px;
+  flex: 0 0 14px;
+  background-color: #a1a1aa;
+}
+
+.sim-resistor-body {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  width: 58px;
+  height: 16px;
+  background-color: #d6c5a3;
+  border: 1px solid #8c7a5b;
+  border-radius: 5px;
+  padding: 0 6px;
+  overflow: hidden;
+}
+
+.sim-resistor-band {
+  width: 4px;
+  height: 100%;
+}
+
+.sim-resistor-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.sim-preset-btn.active {
+  background-color: var(--text-primary);
+  color: var(--bg-app);
+  border-color: var(--text-primary);
+}
+
+/* Audit Chip in Circuit Toolbar */
+.sim-audit-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border-subtle);
+  transition: all 0.12s ease;
+}
+
+.sim-audit-chip.clean {
+  background-color: #052e16;
+  color: #86efac;
+  border-color: #166534;
+}
+
+.sim-audit-chip.has-warn {
+  background-color: #422006;
+  color: #fde047;
+  border-color: #854d0e;
+}
+
+.sim-audit-chip.has-error {
+  background-color: #450a0a;
+  color: #fca5a5;
+  border-color: #991b1b;
+}
+
+/* MNA Solver Summary Strip */
+.sim-mna-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 12px;
+  background-color: var(--bg-card);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 10px;
+  font-family: monospace;
+}
+
+.sim-mna-status.ok {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.sim-mna-status.warn {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.sim-mna-meta {
+  color: var(--text-muted);
+}
+
+/* Structured Circuit Intelligence Diagnostic Cards */
+.sim-diag-item.clickable {
+  cursor: pointer;
+}
+
+.sim-diag-item.clickable:hover {
+  border-color: var(--border-focus);
+}
+
+.sim-diag-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  flex-wrap: wrap;
+}
+
+.sim-category-tag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.sim-category-tag.cat-short_circuit,
+.sim-category-tag.cat-voltage_mismatch {
+  background-color: #450a0a;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+
+.sim-category-tag.cat-missing_resistor,
+.sim-category-tag.cat-reverse_polarity,
+.sim-category-tag.cat-missing_ground {
+  background-color: #422006;
+  color: #fde047;
+  border-color: #713f12;
+}
+
+.sim-diag-title {
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+.sim-diag-fix {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  background-color: rgba(255, 255, 255, 0.03);
+  padding: 3px 6px;
+  border-left: 2px solid var(--border-strong);
+  border-radius: 2px;
+}
+
+.sim-tt-sep {
+  margin-left: 6px;
+  color: var(--text-muted);
+}
+
+/* Selected Component Quick-Inspector Overlay on Circuit Canvas */
+.sim-circuit-quick-inspector {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  min-width: 240px;
+  max-width: 310px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background-color: rgba(24, 24, 27, 0.94);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 20;
+}
+
+.sim-qi-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+.sim-qi-type {
+  font-size: 9px;
+  font-family: monospace;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background-color: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.sim-qi-remove {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background-color: #450a0a;
+  color: #fca5a5;
+  border: 1px solid #7f1d1d;
+  cursor: pointer;
+}
+
+.sim-qi-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.sim-qi-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sim-qi-telemetry {
+  font-size: 10px;
+  font-family: monospace;
+  color: #93c5fd;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+

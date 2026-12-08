@@ -1252,6 +1252,7 @@ export function EditorPage(): React.JSX.Element {
         {/* Simulation Workspace Mode */}
         {viewMode === 'simulate' && (
           <SimulationWorkspace
+            key={selectedBoard}
             workspaceRef={workspaceRef}
             blockCount={blockCount}
             boardId={selectedBoard}

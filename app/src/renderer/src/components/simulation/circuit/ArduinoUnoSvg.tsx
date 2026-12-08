@@ -18,6 +18,8 @@ export interface ArduinoUnoSvgProps {
   x: number
   y: number
   pins: VirtualPin[]
+  boardName?: string
+  logicVoltage?: number
   activeTerminalId?: string | null
   onTerminalClick?: (terminalId: string, clientX: number, clientY: number) => void
   onTerminalHover?: (terminalId: string | null) => void
@@ -27,6 +29,8 @@ export const ArduinoUnoSvg: React.FC<ArduinoUnoSvgProps> = ({
   x,
   y,
   pins,
+  boardName = 'Arduino Uno R3',
+  logicVoltage = 5.0,
   activeTerminalId,
   onTerminalClick,
   onTerminalHover
@@ -158,10 +162,30 @@ export const ArduinoUnoSvg: React.FC<ArduinoUnoSvgProps> = ({
 
       {/* Board Label Text */}
       <text x="75" y="125" fill="#f8fafc" fontSize="13" fontWeight="bold" fontFamily="sans-serif">
-        ARDUINO
+        {boardName.toLowerCase().includes('esp32')
+          ? 'ESP32'
+          : boardName.toLowerCase().includes('pico')
+            ? 'PI PICO'
+            : 'ARDUINO'}
       </text>
       <text x="75" y="140" fill="#38bdf8" fontSize="10" fontWeight="bold" fontFamily="monospace">
-        UNO R3
+        {boardName.toLowerCase().includes('esp32')
+          ? 'DEVKIT'
+          : boardName.toLowerCase().includes('pico')
+            ? 'RP2040'
+            : 'UNO R3'}
+      </text>
+      <rect x="74" y="148" width="46" height="14" rx="3" fill="#0f172a" stroke="#334155" strokeWidth="1" />
+      <text
+        x="97"
+        y="158"
+        fill={logicVoltage <= 3.5 ? '#f97316' : '#22c55e'}
+        fontSize="8"
+        fontWeight="bold"
+        fontFamily="monospace"
+        textAnchor="middle"
+      >
+        {logicVoltage.toFixed(1)}V LOGIC
       </text>
 
       {/* Onboard Status LEDs */}
@@ -332,3 +356,4 @@ export const ArduinoUnoSvg: React.FC<ArduinoUnoSvgProps> = ({
     </g>
   )
 }
+

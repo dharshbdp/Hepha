@@ -23,10 +23,15 @@ import type {
   VirtualRgbLedConfig,
   VirtualBuzzerConfig,
   VirtualDcMotorConfig,
+  VirtualResistorConfig,
   DhtModel,
   ButtonPullMode
 } from '@simulator'
-import type { SimulationEngine } from '@simulator'
+import {
+  getResistorColorBands,
+  formatResistanceOhms,
+  type SimulationEngine
+} from '@simulator'
 
 interface ComponentWorkbenchProps {
   engine: SimulationEngine
@@ -36,6 +41,7 @@ interface ComponentWorkbenchProps {
   onAddComponent: (type: VirtualComponentConfig['type']) => void
   isAddModalOpen: boolean
   setIsAddModalOpen: (open: boolean) => void
+  hideModal?: boolean
 }
 
 const DIGITAL_PIN_OPTIONS = [
@@ -65,7 +71,8 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
   onRemoveComponent,
   onAddComponent,
   isAddModalOpen,
-  setIsAddModalOpen
+  setIsAddModalOpen,
+  hideModal = false
 }) => {
   return (
     <div className="sim-workbench-container">
@@ -282,6 +289,17 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
                   />
                 )
 
+              case 'resistor':
+                return (
+                  <ResistorCard
+                    key={comp.id}
+                    config={comp as VirtualResistorConfig}
+                    engine={engine}
+                    onUpdate={(updated) => onUpdateComponent(updated)}
+                    onRemove={() => onRemoveComponent(comp.id)}
+                  />
+                )
+
               default:
                 return null
             }
@@ -290,236 +308,268 @@ export const ComponentWorkbench: React.FC<ComponentWorkbenchProps> = ({
       </div>
 
       {/* Add Component Dialog Modal */}
-      {isAddModalOpen && (
-        <div className="sim-modal-overlay" onClick={() => setIsAddModalOpen(false)}>
-          <div className="sim-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="sim-modal-header">
-              <h3>Add Virtual Component</h3>
-              <button
-                type="button"
-                className="sim-modal-close"
-                onClick={() => setIsAddModalOpen(false)}
-                aria-label="Close"
-              >
-                &times;
-              </button>
-            </div>
-            <div className="sim-modal-body">
-              <div className="sim-comp-library-grid">
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('led')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-led" />
-                  <div className="sim-lib-text">
-                    <strong>LED (Light Emitting Diode)</strong>
-                    <span>Visual digital or PWM output indicator</span>
-                  </div>
-                </button>
+      {!hideModal && isAddModalOpen && (
+        <AddComponentModal
+          onAddComponent={onAddComponent}
+          onClose={() => setIsAddModalOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
 
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('button')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-btn" />
-                  <div className="sim-lib-text">
-                    <strong>Push Button</strong>
-                    <span>Tactile digital input (Pull-up, Pull-down, or Internal Pull-up)</span>
-                  </div>
-                </button>
+export interface AddComponentModalProps {
+  onAddComponent: (type: VirtualComponentConfig['type']) => void
+  onClose: () => void
+}
 
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('potentiometer')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-pot" />
-                  <div className="sim-lib-text">
-                    <strong>Potentiometer</strong>
-                    <span>10-bit analog voltage divider (0 - 1023 ADC / 0.00V - 5.00V)</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('servo')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-servo" />
-                  <div className="sim-lib-text">
-                    <strong>Servo Motor</strong>
-                    <span>Rotary actuator with simulated 0° to 180° angular position</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('relay')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-relay" />
-                  <div className="sim-lib-text">
-                    <strong>Relay Switch</strong>
-                    <span>Electromagnetic SPDT switch with energized/open contact state</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('rgb_led')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-rgb" />
-                  <div className="sim-lib-text">
-                    <strong>RGB LED</strong>
-                    <span>3-channel PWM mixed color display with live swatch</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('buzzer')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-buzzer" />
-                  <div className="sim-lib-text">
-                    <strong>Piezo Buzzer</strong>
-                    <span>Tone and frequency sound generator with visual waves</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('dc_motor')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-motor" />
-                  <div className="sim-lib-text">
-                    <strong>DC Motor</strong>
-                    <span>Bidirectional motor with variable PWM speed and H-Bridge pins</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('ultrasonic')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-us" />
-                  <div className="sim-lib-text">
-                    <strong>Ultrasonic Distance Sensor</strong>
-                    <span>HC-SR04 sonar rangefinder (2 - 400cm, pulse timing)</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('pir')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-pir" />
-                  <div className="sim-lib-text">
-                    <strong>PIR Motion Sensor</strong>
-                    <span>Infrared motion trigger with hold timer and retrigger modes</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('ldr')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-ldr" />
-                  <div className="sim-lib-text">
-                    <strong>LDR Ambient Light Sensor</strong>
-                    <span>Photoresistor with calibrated lux-to-ADC voltage curve</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('dht')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-dht" />
-                  <div className="sim-lib-text">
-                    <strong>DHT11 / DHT22 Sensor</strong>
-                    <span>Digital temperature (°C / °F) and relative humidity (% RH)</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('digital_sensor')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-ds" />
-                  <div className="sim-lib-text">
-                    <strong>Generic Digital Sensor</strong>
-                    <span>Controllable binary trigger / switch</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="sim-lib-btn"
-                  onClick={() => {
-                    onAddComponent('analog_sensor')
-                    setIsAddModalOpen(false)
-                  }}
-                >
-                  <div className="sim-lib-icon sim-icon-as" />
-                  <div className="sim-lib-text">
-                    <strong>Generic Analog Sensor</strong>
-                    <span>Variable 0-1023 voltage source</span>
-                  </div>
-                </button>
+export const AddComponentModal: React.FC<AddComponentModalProps> = ({
+  onAddComponent,
+  onClose
+}) => {
+  return (
+    <div className="sim-modal-overlay" onClick={onClose}>
+      <div className="sim-modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="sim-modal-header">
+          <h3>Add Virtual Component</h3>
+          <button
+            type="button"
+            className="sim-modal-close"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            &times;
+          </button>
+        </div>
+        <div className="sim-modal-body">
+          <div className="sim-comp-library-grid">
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('resistor')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-resistor" />
+              <div className="sim-lib-text">
+                <strong>Resistor (220Ω - 10kΩ)</strong>
+                <span>Current-limiting LED safeguard &amp; voltage divider element</span>
               </div>
-            </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('led')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-led" />
+              <div className="sim-lib-text">
+                <strong>LED (Light Emitting Diode)</strong>
+                <span>Visual digital or PWM output indicator</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('button')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-btn" />
+              <div className="sim-lib-text">
+                <strong>Push Button</strong>
+                <span>Tactile digital input (Pull-up, Pull-down, or Internal Pull-up)</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('potentiometer')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-pot" />
+              <div className="sim-lib-text">
+                <strong>Potentiometer</strong>
+                <span>10-bit analog voltage divider (0 - 1023 ADC / 0.00V - 5.00V)</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('servo')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-servo" />
+              <div className="sim-lib-text">
+                <strong>Servo Motor</strong>
+                <span>Rotary actuator with simulated 0° to 180° angular position</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('relay')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-relay" />
+              <div className="sim-lib-text">
+                <strong>Relay Switch</strong>
+                <span>Electromagnetic SPDT switch with energized/open contact state</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('rgb_led')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-rgb" />
+              <div className="sim-lib-text">
+                <strong>RGB LED</strong>
+                <span>3-channel PWM mixed color display with live swatch</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('buzzer')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-buzzer" />
+              <div className="sim-lib-text">
+                <strong>Piezo Buzzer</strong>
+                <span>Tone and frequency sound generator with visual waves</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('dc_motor')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-motor" />
+              <div className="sim-lib-text">
+                <strong>DC Motor</strong>
+                <span>Bidirectional motor with variable PWM speed and H-Bridge pins</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('ultrasonic')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-us" />
+              <div className="sim-lib-text">
+                <strong>Ultrasonic Distance Sensor</strong>
+                <span>HC-SR04 sonar rangefinder (2 - 400cm, pulse timing)</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('pir')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-pir" />
+              <div className="sim-lib-text">
+                <strong>PIR Motion Sensor</strong>
+                <span>Infrared motion trigger with hold timer and retrigger modes</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('ldr')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-ldr" />
+              <div className="sim-lib-text">
+                <strong>LDR Ambient Light Sensor</strong>
+                <span>Photoresistor with calibrated lux-to-ADC voltage curve</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('dht')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-dht" />
+              <div className="sim-lib-text">
+                <strong>DHT11 / DHT22 Sensor</strong>
+                <span>Digital temperature (°C / °F) and relative humidity (% RH)</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('digital_sensor')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-ds" />
+              <div className="sim-lib-text">
+                <strong>Generic Digital Sensor</strong>
+                <span>Controllable binary trigger / switch</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="sim-lib-btn"
+              onClick={() => {
+                onAddComponent('analog_sensor')
+                onClose()
+              }}
+            >
+              <div className="sim-lib-icon sim-icon-as" />
+              <div className="sim-lib-text">
+                <strong>Generic Analog Sensor</strong>
+                <span>Variable 0-1023 voltage source</span>
+              </div>
+            </button>
           </div>
         </div>
-      )}
+      </div>
     </div>
   )
 }
@@ -1967,6 +2017,88 @@ const AnalogSensorCard: React.FC<AnalogSensorCardProps> = ({
               </option>
             ))}
           </select>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// -------------------------------------------------------------------------
+// v0.6 Passive Component: Axial Resistor
+// -------------------------------------------------------------------------
+
+interface ResistorCardProps {
+  config: VirtualResistorConfig
+  engine: SimulationEngine
+  onUpdate: (updated: VirtualResistorConfig) => void
+  onRemove: () => void
+}
+
+const RESISTOR_PRESETS = [220, 330, 1000, 4700, 10000]
+
+const ResistorCard: React.FC<ResistorCardProps> = ({
+  config,
+  engine,
+  onUpdate,
+  onRemove
+}) => {
+  const resState = engine.components.getResistorState(config.id)
+  const bands = getResistorColorBands(resState.resistanceOhms)
+
+  const handleOhmsChange = (ohms: number): void => {
+    const clamped = Math.max(1, Math.min(10_000_000, Math.round(ohms)))
+    engine.components.setResistorOhms(config.id, clamped)
+    onUpdate({ ...config, resistanceOhms: clamped })
+  }
+
+  return (
+    <div className="sim-card sim-card-resistor">
+      <div className="sim-card-header">
+        <div className="sim-card-badge">RESISTOR</div>
+        <div className="sim-card-title">{config.name}</div>
+        <button
+          type="button"
+          className="sim-card-remove"
+          onClick={onRemove}
+          title="Remove Resistor"
+          aria-label={`Remove ${config.name}`}
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="sim-card-body">
+        {/* Axial Resistor Graphic with EIA Color Bands */}
+        <div className="sim-resistor-visual">
+          <div className="sim-resistor-lead" />
+          <div className="sim-resistor-body">
+            {bands.map((col, idx) => (
+              <span
+                key={`band-${idx}`}
+                className="sim-resistor-band"
+                style={{ backgroundColor: col }}
+              />
+            ))}
+          </div>
+          <div className="sim-resistor-lead" />
+          <div className="sim-resistor-value">
+            <strong>{formatResistanceOhms(resState.resistanceOhms)}</strong>
+            <span className="sim-sensor-subtext">0.25W ±5%</span>
+          </div>
+        </div>
+
+        <div className="sim-pot-presets">
+          {RESISTOR_PRESETS.map((val) => (
+            <button
+              key={val}
+              type="button"
+              className={`sim-preset-btn ${resState.resistanceOhms === val ? 'active' : ''}`}
+              onClick={() => handleOhmsChange(val)}
+              title={`Set to ${formatResistanceOhms(val)}`}
+            >
+              {formatResistanceOhms(val)}
+            </button>
+          ))}
         </div>
       </div>
     </div>

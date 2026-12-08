@@ -32,7 +32,7 @@ export interface WireLayerSvgProps {
 /**
  * Computes a natural sagging or arching Bezier curve path between two endpoints.
  */
-export function computeWirePath(x1: number, y1: number, x2: number, y2: number): string {
+function computeWirePath(x1: number, y1: number, x2: number, y2: number): string {
   const dx = x2 - x1
   const dy = y2 - y1
   const dist = Math.hypot(dx, dy)
@@ -173,3 +173,4 @@ export const WireLayerSvg: React.FC<WireLayerSvgProps> = ({
     </g>
   )
 }
+

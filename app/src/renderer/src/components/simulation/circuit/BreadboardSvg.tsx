@@ -326,3 +326,4 @@ export const BreadboardSvg: React.FC<BreadboardSvgProps> = ({
     </g>
   )
 }
+

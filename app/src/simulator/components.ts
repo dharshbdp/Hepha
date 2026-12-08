@@ -21,6 +21,7 @@ import type {
   VirtualRgbLedConfig,
   VirtualBuzzerConfig,
   VirtualDcMotorConfig,
+  VirtualResistorConfig,
   DhtModel,
   DhtMetric,
   DigitalValue,
@@ -28,6 +29,55 @@ import type {
   SimulationDiagnostic
 } from './types'
 import type { VirtualBoard } from './virtualBoard'
+
+const EIA_DIGIT_COLORS = [
+  '#18181b', // 0 Black
+  '#78350f', // 1 Brown
+  '#dc2626', // 2 Red
+  '#ea580c', // 3 Orange
+  '#eab308', // 4 Yellow
+  '#16a34a', // 5 Green
+  '#2563eb', // 6 Blue
+  '#9333ea', // 7 Violet
+  '#71717a', // 8 Grey
+  '#f4f4f5'  // 9 White
+]
+
+/**
+ * Computes standard 4-band EIA resistor colors from resistance in Ohms.
+ */
+export function getResistorColorBands(ohms: number): [string, string, string, string] {
+  const safeOhms = Math.max(1, ohms)
+  if (safeOhms < 10) {
+    const val = Math.round(safeOhms * 10)
+    const d1 = Math.floor(val / 10) % 10
+    const d2 = val % 10
+    return [EIA_DIGIT_COLORS[d1], EIA_DIGIT_COLORS[d2], '#ca8a04', '#ca8a04'] // Gold multiplier 0.1
+  }
+  const exp = Math.floor(Math.log10(safeOhms)) - 1
+  const scaled = Math.round(safeOhms / Math.pow(10, Math.max(0, exp)))
+  const d1 = Math.floor(scaled / 10) % 10
+  const d2 = scaled % 10
+  const mult = Math.max(0, Math.min(9, exp))
+  return [
+    EIA_DIGIT_COLORS[d1] || '#78350f',
+    EIA_DIGIT_COLORS[d2] || '#18181b',
+    EIA_DIGIT_COLORS[mult] || '#dc2626',
+    '#ca8a04' // Gold +/- 5%
+  ]
+}
+
+export function formatResistanceOhms(ohms: number): string {
+  if (ohms >= 1_000_000) {
+    const m = ohms / 1_000_000
+    return `${Number.isInteger(m) ? m : m.toFixed(1)} MΩ`
+  }
+  if (ohms >= 1_000) {
+    const k = ohms / 1_000
+    return `${Number.isInteger(k) ? k : k.toFixed(1)} kΩ`
+  }
+  return `${Math.round(ohms)} Ω`
+}
 
 export interface ComponentStateUpdate {
   componentId: string
@@ -63,6 +113,7 @@ export class VirtualComponentRegistry {
   > = new Map()
   private neoPixelStripColors: Map<string, Map<number, { r: number; g: number; b: number }>> =
     new Map()
+  private resistorValues: Map<string, number> = new Map()
 
   constructor(board: VirtualBoard) {
     this.board = board
@@ -126,6 +177,7 @@ export class VirtualComponentRegistry {
     this.relayStates.delete(componentId)
     this.buzzerStates.delete(componentId)
     this.dcMotorStates.delete(componentId)
+    this.resistorValues.delete(componentId)
   }
 
   public getComponent(componentId: string): VirtualComponentConfig | undefined {
@@ -165,6 +217,7 @@ export class VirtualComponentRegistry {
     this.buzzerStates.clear()
     this.dcMotorStates.clear()
     this.neoPixelStripColors.clear()
+    this.resistorValues.clear()
   }
 
   private initializeComponentState(config: VirtualComponentConfig): void {
@@ -283,6 +336,13 @@ export class VirtualComponentRegistry {
           speed: motor.speed ?? 0,
           direction: motor.direction ?? 'stopped'
         })
+        break
+      }
+
+      case 'resistor': {
+        const res = config as VirtualResistorConfig
+        const ohms = res.resistanceOhms > 0 ? res.resistanceOhms : 220
+        this.resistorValues.set(res.id, ohms)
         break
       }
     }
@@ -1002,6 +1062,36 @@ export class VirtualComponentRegistry {
   }
 
   // -----------------------------------------------------------------------
+  // v0.6 Passive Components: Resistor
+  // -----------------------------------------------------------------------
+
+  public setResistorOhms(componentId: string, ohms: number): void {
+    const comp = this.components.get(componentId)
+    if (!comp || comp.type !== 'resistor') return
+    const clamped = Math.max(1, Math.min(10_000_000, Math.round(ohms)))
+    this.resistorValues.set(componentId, clamped)
+    ;(comp as VirtualResistorConfig).resistanceOhms = clamped
+    this.notify(componentId, { resistanceOhms: clamped })
+  }
+
+  public getResistorState(componentId: string): {
+    resistanceOhms: number
+    formattedValue: string
+    bands: [string, string, string, string]
+    powerRatingWatts: number
+  } {
+    const comp = this.components.get(componentId)
+    const fallback = comp && comp.type === 'resistor' ? (comp as VirtualResistorConfig).resistanceOhms : 220
+    const ohms = this.resistorValues.get(componentId) ?? fallback ?? 220
+    return {
+      resistanceOhms: ohms,
+      formattedValue: formatResistanceOhms(ohms),
+      bands: getResistorColorBands(ohms),
+      powerRatingWatts: 0.25
+    }
+  }
+
+  // -----------------------------------------------------------------------
   // Visual LED State
   // -----------------------------------------------------------------------
 
@@ -1029,16 +1119,39 @@ export class VirtualComponentRegistry {
 
   public validateComponentPins(): SimulationDiagnostic[] {
     const diags: SimulationDiagnostic[] = []
-    const pinUsage = new Map<string, string[]>()
+    const pinUsage = new Map<string, { name: string; role: 'input' | 'output' | 'bidirectional' }[]>()
 
-    const registerPinUsage = (pin: string, compName: string): void => {
+    const registerPinUsage = (
+      pin: string,
+      compName: string,
+      role: 'input' | 'output' | 'bidirectional' = 'bidirectional'
+    ): void => {
       const normPin = this.board.normalizePinId(pin)
       const existing = pinUsage.get(normPin) || []
-      existing.push(compName)
+      existing.push({ name: compName, role })
       pinUsage.set(normPin, existing)
     }
 
+    const isUnoBoard = this.board.capabilities.id.toLowerCase().includes('uno')
+    let hasServo = false
+    let hasPassiveBuzzer = false
+
     for (const comp of this.components.values()) {
+      if (comp.type === 'resistor') {
+        continue
+      }
+
+      if (comp.type === 'servo') hasServo = true
+      if (comp.type === 'buzzer' && (comp as VirtualBuzzerConfig).mode !== 'active') {
+        hasPassiveBuzzer = true
+      }
+
+      const isOutputComponent =
+        comp.type === 'led' ||
+        comp.type === 'servo' ||
+        comp.type === 'relay' ||
+        comp.type === 'buzzer'
+
       if ('pin' in comp && typeof (comp as { pin?: string }).pin === 'string') {
         const pin = (comp as { pin: string }).pin
         const normPin = this.board.normalizePinId(pin)
@@ -1048,9 +1161,19 @@ export class VirtualComponentRegistry {
           diags.push({
             severity: 'error',
             message: `Component '${comp.name}' is assigned to nonexistent pin '${pin}' on ${this.board.capabilities.name}.`,
-            pin
+            pin,
+            componentId: comp.id
           })
           continue
+        }
+
+        if (isOutputComponent && pinObj.isInputOnly) {
+          diags.push({
+            severity: 'error',
+            message: `Component '${comp.name}' is an output actuator, but pin '${pin}' is input-only on ${this.board.capabilities.name}.`,
+            pin,
+            componentId: comp.id
+          })
         }
 
         if (
@@ -1060,11 +1183,24 @@ export class VirtualComponentRegistry {
           diags.push({
             severity: 'error',
             message: `Component '${comp.name}' requires analog ADC, but pin '${pin}' is digital-only on ${this.board.capabilities.name}.`,
-            pin
+            pin,
+            componentId: comp.id
           })
         }
 
-        registerPinUsage(pin, comp.name)
+        const role =
+          isOutputComponent
+            ? 'output'
+            : comp.type === 'button' ||
+                comp.type === 'potentiometer' ||
+                comp.type === 'pir' ||
+                comp.type === 'ldr' ||
+                comp.type === 'digital_sensor' ||
+                comp.type === 'analog_sensor'
+              ? 'input'
+              : 'bidirectional'
+
+        registerPinUsage(pin, comp.name, role)
       } else if (comp.type === 'ultrasonic') {
         const us = comp as VirtualUltrasonicConfig
         const trigNorm = this.board.normalizePinId(us.trigPin)
@@ -1073,11 +1209,21 @@ export class VirtualComponentRegistry {
           diags.push({
             severity: 'error',
             message: `Ultrasonic '${us.name}': Trigger and Echo pins cannot share the same pin (${us.trigPin}).`,
-            pin: us.trigPin
+            pin: us.trigPin,
+            componentId: us.id
           })
         }
-        registerPinUsage(us.trigPin, us.name)
-        registerPinUsage(us.echoPin, us.name)
+        const trigObj = this.board.getPin(trigNorm)
+        if (trigObj?.isInputOnly) {
+          diags.push({
+            severity: 'error',
+            message: `Ultrasonic '${us.name}': Trigger pin '${us.trigPin}' is input-only on ${this.board.capabilities.name}.`,
+            pin: us.trigPin,
+            componentId: us.id
+          })
+        }
+        registerPinUsage(us.trigPin, us.name, 'output')
+        registerPinUsage(us.echoPin, us.name, 'input')
       } else if (comp.type === 'rgb_led') {
         const rgb = comp as VirtualRgbLedConfig
         const rNorm = this.board.normalizePinId(rgb.redPin)
@@ -1087,27 +1233,59 @@ export class VirtualComponentRegistry {
           diags.push({
             severity: 'error',
             message: `RGB LED '${rgb.name}': Red, Green, and Blue must use separate pins.`,
-            pin: rgb.redPin
+            pin: rgb.redPin,
+            componentId: rgb.id
           })
         }
-        registerPinUsage(rgb.redPin, rgb.name)
-        registerPinUsage(rgb.greenPin, rgb.name)
-        registerPinUsage(rgb.bluePin, rgb.name)
+        registerPinUsage(rgb.redPin, rgb.name, 'output')
+        registerPinUsage(rgb.greenPin, rgb.name, 'output')
+        registerPinUsage(rgb.bluePin, rgb.name, 'output')
       } else if (comp.type === 'dc_motor') {
         const motor = comp as VirtualDcMotorConfig
-        registerPinUsage(motor.enablePin, motor.name)
-        if (motor.in1Pin) registerPinUsage(motor.in1Pin, motor.name)
-        if (motor.in2Pin) registerPinUsage(motor.in2Pin, motor.name)
+        registerPinUsage(motor.enablePin, motor.name, 'output')
+        if (motor.in1Pin) registerPinUsage(motor.in1Pin, motor.name, 'output')
+        if (motor.in2Pin) registerPinUsage(motor.in2Pin, motor.name, 'output')
       }
     }
 
-    for (const [pin, names] of pinUsage.entries()) {
-      if (names.length > 1) {
+    for (const [pin, entries] of pinUsage.entries()) {
+      if (entries.length > 1) {
+        const names = entries.map((e) => e.name)
+        const hasInputAndOutput =
+          entries.some((e) => e.role === 'input') && entries.some((e) => e.role === 'output')
         diags.push({
-          severity: 'warning',
+          severity: hasInputAndOutput ? 'error' : 'warning',
           message: `Multiple components (${names.join(', ')}) are assigned to pin '${pin}'. Electrical conflict may occur.`,
           pin
         })
+      }
+    }
+
+    // Check UNO hardware timer conflicts (Servo disables PWM on D9/D10; tone() conflicts with D3/D11)
+    if (isUnoBoard) {
+      if (hasServo) {
+        for (const pwmPin of ['9', '10']) {
+          const conflicting = (pinUsage.get(pwmPin) || []).filter((e) => !e.name.toLowerCase().includes('servo'))
+          if (conflicting.length > 0) {
+            diags.push({
+              severity: 'warning',
+              message: `Hardware Timer1 conflict: Using Servo disables hardware PWM (analogWrite) on pin D${pwmPin}, affecting ${conflicting.map((c) => c.name).join(', ')}.`,
+              pin: pwmPin
+            })
+          }
+        }
+      }
+      if (hasPassiveBuzzer) {
+        for (const pwmPin of ['3', '11']) {
+          const conflicting = (pinUsage.get(pwmPin) || []).filter((e) => !e.name.toLowerCase().includes('buzzer'))
+          if (conflicting.length > 0) {
+            diags.push({
+              severity: 'warning',
+              message: `Hardware Timer2 conflict: Passive Buzzer tone() disables hardware PWM on pin D${pwmPin}, affecting ${conflicting.map((c) => c.name).join(', ')}.`,
+              pin: pwmPin
+            })
+          }
+        }
       }
     }
 

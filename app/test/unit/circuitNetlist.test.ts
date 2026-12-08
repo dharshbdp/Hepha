@@ -16,7 +16,10 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { CircuitNetlistEngine, VirtualBoard } from '../../src/simulator'
-import type { VirtualComponentConfig } from '../../src/simulator/types'
+import type {
+  VirtualComponentConfig,
+  VirtualUltrasonicConfig
+} from '../../src/simulator/types'
 
 describe('Phase 2 Circuit Netlist & Virtual Breadboard (v0.5)', () => {
   let engine: CircuitNetlistEngine
@@ -162,8 +165,8 @@ describe('Phase 2 Circuit Netlist & Virtual Breadboard (v0.5)', () => {
       engine.addWire('board:10', 'comp:us_test:echo', '#22c55e')
 
       const updated = engine.autoMapComponentPins()
-      expect((updated[0] as any).trigPin).toBe('9')
-      expect((updated[0] as any).echoPin).toBe('10')
+      expect((updated[0] as VirtualUltrasonicConfig).trigPin).toBe('9')
+      expect((updated[0] as VirtualUltrasonicConfig).echoPin).toBe('10')
     })
 
     it('infers button pull-up vs pull-down logic from power/ground connections', () => {
@@ -287,3 +290,4 @@ describe('Phase 2 Circuit Netlist & Virtual Breadboard (v0.5)', () => {
     })
   })
 })
+

@@ -15,15 +15,17 @@ import {
   type SerialEntry,
   type SimulationDiagnostic,
   type SimulationDemoProject,
-  type VirtualCircuitConfig
+  type VirtualCircuitConfig,
+  type CircuitWire,
+  type CircuitValidationIssue,
+  type MnaSolveResult
 } from '@simulator'
 import { SimulationToolbar } from './SimulationToolbar'
-import { ComponentWorkbench } from './ComponentWorkbench'
+import { ComponentWorkbench, AddComponentModal } from './ComponentWorkbench'
 import { GpioInspector } from './GpioInspector'
 import { VirtualSerialMonitor } from './VirtualSerialMonitor'
 import { SimulationDiagnostics } from './SimulationDiagnostics'
 import { CircuitWorkspace } from './circuit'
-import type { CircuitWire } from '@simulator'
 
 interface SimulationWorkspaceProps {
   workspaceRef: React.RefObject<Blockly.WorkspaceSvg | null>
@@ -72,11 +74,19 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
   const [diagnostics, setDiagnostics] = useState<SimulationDiagnostic[]>([])
   const [activeInspectorTab, setActiveInspectorTab] = useState<'gpio' | 'serial' | 'diag'>('gpio')
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false)
-  const [viewMode, setViewMode] = useState<'circuit' | 'workbench'>(() => circuitConfig?.viewMode || 'circuit')
-  const [wires, setWires] = useState<CircuitWire[]>(() => circuitConfig?.wires || [
-    { id: 'w_init_1', fromTerminal: 'board:13', toTerminal: 'bb:15a', color: '#3b82f6' },
-    { id: 'w_init_2', fromTerminal: 'bb:16a', toTerminal: 'board:GND_1', color: '#18181b' }
-  ])
+  const [viewMode, setViewMode] = useState<'circuit' | 'workbench'>(
+    () => circuitConfig?.viewMode || 'circuit'
+  )
+  const [wires, setWires] = useState<CircuitWire[]>(
+    () =>
+      circuitConfig?.wires || [
+        { id: 'w_init_1', fromTerminal: 'board:13', toTerminal: 'bb:15a', color: '#3b82f6' },
+        { id: 'w_init_2', fromTerminal: 'bb:16a', toTerminal: 'board:GND_1', color: '#18181b' }
+      ]
+  )
+  const [circuitIssues, setCircuitIssues] = useState<CircuitValidationIssue[]>([])
+  const [mnaResult, setMnaResult] = useState<MnaSolveResult | null>(null)
+  const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null)
 
   // Subscribe to engine events
   useEffect(() => {
@@ -311,6 +321,14 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
           direction: 'stopped'
         }
         break
+      case 'resistor':
+        newComp = {
+          id: `res_${Date.now()}`,
+          type: 'resistor',
+          name: `Resistor ${count}`,
+          resistanceOhms: 220
+        }
+        break
     }
 
     const updated = [...components, newComp]
@@ -325,7 +343,9 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
 
     onCircuitConfigChange?.({
       boardId,
-      components: updated
+      components: updated,
+      wires,
+      viewMode
     })
   }
 
@@ -342,7 +362,9 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
 
     onCircuitConfigChange?.({
       boardId,
-      components: updated
+      components: updated,
+      wires,
+      viewMode
     })
   }
 
@@ -359,33 +381,60 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
 
     onCircuitConfigChange?.({
       boardId,
-      components: updated
+      components: updated,
+      wires,
+      viewMode
     })
   }
 
   const handleLoadDemo = (demo: SimulationDemoProject): void => {
     engine.stop()
-    // Load workspace blocks into active Blockly workspace
     if (onLoadWorkspaceState && demo.workspace) {
       onLoadWorkspaceState(demo.workspace)
     }
 
-    // Load components
     setComponents([...demo.circuitConfig.components])
     engine.loadCircuitConfig(demo.circuitConfig)
     setPins(engine.board.getAllPins())
     setSerialEntries([])
     setDiagnostics([])
 
-    // Load program into engine
     const prog = engine.loadProgram(demo.workspace, demo.boardId)
     setDiagnostics([...prog.diagnostics])
 
     onCircuitConfigChange?.({
       boardId: demo.boardId,
-      components: demo.circuitConfig.components
+      components: demo.circuitConfig.components,
+      wires: demo.circuitConfig.wires ?? wires,
+      viewMode
     })
   }
+
+  const handleCircuitAnalysis = useCallback(
+    (issues: CircuitValidationIssue[], mna: MnaSolveResult): void => {
+      setCircuitIssues(issues)
+      setMnaResult(mna)
+    },
+    []
+  )
+
+  // Check active Blockly blocks for UART / PWM usage to inform circuit checks
+  const compiledProg = engine.getProgram()
+  const hasSerialPrint = Boolean(
+    compiledProg &&
+      [...compiledProg.setup, ...compiledProg.loop].some((ins) => ins.op === 'SERIAL_PRINT')
+  )
+  const pwmActivePins = compiledProg
+    ? Array.from(
+        new Set(
+          [...compiledProg.setup, ...compiledProg.loop]
+            .filter((ins) => ins.op === 'ANALOG_WRITE')
+            .map((ins) => (ins as { pin: string }).pin)
+        )
+      )
+    : []
+
+  const totalDiagCount = diagnostics.length + circuitIssues.length
 
   const isWorkspaceEmpty = blockCount === 0
 
@@ -465,6 +514,10 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
               components={components}
               pins={pins}
               wires={wires}
+              hasSerialPrint={hasSerialPrint}
+              pwmActivePins={pwmActivePins}
+              selectedComponentId={selectedComponentId}
+              onSelectComponent={setSelectedComponentId}
               onUpdateComponent={handleUpdateComponent}
               onRemoveComponent={handleRemoveComponent}
               onAddComponent={handleAddComponent}
@@ -477,12 +530,8 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
                   viewMode
                 })
               }}
-              onAddDiagnostic={(diag) => {
-                setDiagnostics((prev) => {
-                  if (prev.some((d) => d.message === diag.message)) return prev
-                  return [...prev, diag]
-                })
-              }}
+              onCircuitAnalysis={handleCircuitAnalysis}
+              onOpenDiagnosticsTab={() => setActiveInspectorTab('diag')}
               setIsAddModalOpen={setIsAddModalOpen}
             />
           ) : (
@@ -494,6 +543,7 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
               onAddComponent={handleAddComponent}
               isAddModalOpen={isAddModalOpen}
               setIsAddModalOpen={setIsAddModalOpen}
+              hideModal={true}
             />
           )}
         </section>
@@ -567,9 +617,7 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
                 <line x1="12" y1="17" x2="12.01" y2="17" />
               </svg>
               <span>Diagnostics</span>
-              {diagnostics.length > 0 && (
-                <span className="sim-tab-badge">{diagnostics.length}</span>
-              )}
+              {totalDiagCount > 0 && <span className="sim-tab-badge">{totalDiagCount}</span>}
             </button>
           </div>
 
@@ -587,11 +635,28 @@ export const SimulationWorkspace: React.FC<SimulationWorkspaceProps> = ({
               />
             )}
             {activeInspectorTab === 'diag' && (
-              <SimulationDiagnostics diagnostics={diagnostics} onClear={() => setDiagnostics([])} />
+              <SimulationDiagnostics
+                diagnostics={diagnostics}
+                circuitIssues={circuitIssues}
+                mnaResult={mnaResult}
+                onClear={() => setDiagnostics([])}
+                onSelectComponent={(compId) => {
+                  setSelectedComponentId(compId)
+                  setViewMode('circuit')
+                }}
+              />
             )}
           </div>
         </section>
       </div>
+
+      {/* Shared Add Component Modal across Circuit Breadboard & Component Cards */}
+      {isAddModalOpen && (
+        <AddComponentModal
+          onAddComponent={handleAddComponent}
+          onClose={() => setIsAddModalOpen(false)}
+        />
+      )}
     </div>
   )
 }

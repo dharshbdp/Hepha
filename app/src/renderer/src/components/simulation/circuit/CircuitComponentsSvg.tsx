@@ -7,13 +7,21 @@
  */
 
 import React from 'react'
-import type { VirtualComponentConfig } from '@simulator'
+import {
+  type VirtualComponentConfig,
+  getResistorColorBands,
+  formatResistanceOhms
+} from '@simulator'
 
 export interface CircuitComponentSvgProps {
   config: VirtualComponentConfig
   x: number
   y: number
   rotation?: number
+  isSelected?: boolean
+  isLit?: boolean
+  issueSeverity?: 'error' | 'warning' | 'info'
+  currentMa?: number
   activeTerminalId?: string | null
   onTerminalClick?: (terminalId: string, clientX: number, clientY: number) => void
   onTerminalHover?: (terminalId: string | null) => void
@@ -26,6 +34,10 @@ export const CircuitComponentSvg: React.FC<CircuitComponentSvgProps> = ({
   x,
   y,
   rotation = 0,
+  isSelected = false,
+  isLit = false,
+  issueSeverity,
+  currentMa,
   activeTerminalId,
   onTerminalClick,
   onTerminalHover,
@@ -83,36 +95,115 @@ export const CircuitComponentSvg: React.FC<CircuitComponentSvgProps> = ({
     <g
       transform={`translate(${x}, ${y}) rotate(${rotation})`}
       className="circuit-placed-component"
-      onClick={() => onSelectComponent?.(compId)}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSelectComponent?.(compId)
+      }}
       onMouseDown={(e) => onDragStart?.(compId, e)}
       style={{ cursor: 'move' }}
     >
+      {/* Selected / Diagnostic Outline Halo */}
+      {isSelected && (
+        <rect
+          x="-32"
+          y="-34"
+          width="64"
+          height="78"
+          rx="6"
+          fill="none"
+          stroke="#3b82f6"
+          strokeWidth="1.2"
+          strokeDasharray="3,2"
+          pointerEvents="none"
+        />
+      )}
+
+      {/* Diagnostic Warning / Error Badge */}
+      {(issueSeverity === 'error' || issueSeverity === 'warning') && (
+        <g transform="translate(22, -24)" pointerEvents="none">
+          <circle
+            r="7"
+            fill={issueSeverity === 'error' ? '#dc2626' : '#d97706'}
+            stroke="#18181b"
+            strokeWidth="1.2"
+          />
+          <text
+            y="3"
+            fill="#ffffff"
+            fontSize="9"
+            fontWeight="bold"
+            fontFamily="sans-serif"
+            textAnchor="middle"
+          >
+            !
+          </text>
+        </g>
+      )}
+
       {/* Component Specific Visuals */}
+      {config.type === 'resistor' && (() => {
+        const ohms = config.resistanceOhms || 220
+        const bands = getResistorColorBands(ohms)
+        return (
+          <g>
+            {/* Metal Axial Leads */}
+            <path d="M -15,25 L -15,0 L 15,0 L 15,25" fill="none" stroke="#94a3b8" strokeWidth="1.8" />
+            {/* Ceramic Beige Body */}
+            <rect x="-12" y="-6" width="24" height="12" rx="4" fill="#d6c5a3" stroke="#8c7a5b" strokeWidth="1" />
+            {/* 4 EIA Color Bands */}
+            <rect x="-8" y="-6" width="2.5" height="12" fill={bands[0]} />
+            <rect x="-3" y="-6" width="2.5" height="12" fill={bands[1]} />
+            <rect x="2" y="-6" width="2.5" height="12" fill={bands[2]} />
+            <rect x="7" y="-6" width="2" height="12" fill={bands[3]} />
+
+            {/* Terminals: T1 (-15, 25), T2 (+15, 25) matching 2-hole 30px breadboard span */}
+            {renderTerminal('t1', -15, 25, 'R1', '#94a3b8')}
+            {renderTerminal('t2', 15, 25, 'R2', '#94a3b8')}
+
+            <text x="0" y="-12" fill="#cbd5e1" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+              {formatResistanceOhms(ohms)}
+            </text>
+          </g>
+        )
+      })()}
+
       {config.type === 'led' && (
         <g>
-          {/* LED Leads */}
-          <line x1="-12" y1="20" x2="-12" y2="40" stroke="#94a3b8" strokeWidth="1.8" />
-          <line x1="12" y1="20" x2="12" y2="40" stroke="#94a3b8" strokeWidth="1.8" />
+          {/* LED Leads (aligned to 15px 1-column breadboard pitch: -7.5 / +7.5) */}
+          <line x1="-7.5" y1="20" x2="-7.5" y2="40" stroke="#94a3b8" strokeWidth="1.8" />
+          <line x1="7.5" y1="20" x2="7.5" y2="40" stroke="#94a3b8" strokeWidth="1.8" />
+
+          {/* Lit Glow Halo */}
+          {isLit && (
+            <circle
+              cx="0"
+              cy="12"
+              r="20"
+              fill={config.color || '#22c55e'}
+              opacity="0.35"
+              filter="blur(5px)"
+            />
+          )}
 
           {/* LED 5mm Dome */}
           <path
-            d="M -16,18 C -16,4 16,4 16,18 Z"
+            d="M -13,18 C -13,3 13,3 13,18 Z"
             fill={config.color || '#ef4444'}
-            stroke="#ffffff"
-            strokeWidth="0.8"
-            opacity="0.9"
+            stroke={isLit ? '#ffffff' : '#52525b'}
+            strokeWidth={isLit ? '1.2' : '0.8'}
+            opacity={isLit ? '1' : '0.65'}
           />
           {/* Base Rim */}
-          <rect x="-18" y="18" width="36" height="4" rx="1.5" fill={config.color || '#ef4444'} stroke="#334155" strokeWidth="0.5" />
+          <rect x="-15" y="18" width="30" height="4" rx="1.5" fill={config.color || '#ef4444'} stroke="#334155" strokeWidth="0.5" />
           {/* Dome Glare */}
-          <ellipse cx="-4" cy="11" rx="5" ry="3" fill="#ffffff" opacity="0.4" />
+          <ellipse cx="-3.5" cy="11" rx="4" ry="2.5" fill="#ffffff" opacity="0.4" />
 
           {/* Terminals: Anode (Left, +), Cathode (Right, -) */}
-          {renderTerminal('anode', -12, 40, '+', '#ef4444')}
-          {renderTerminal('cathode', 12, 40, '-', '#3b82f6')}
+          {renderTerminal('anode', -7.5, 40, '+', '#ef4444')}
+          {renderTerminal('cathode', 7.5, 40, '-', '#3b82f6')}
 
           <text x="0" y="-4" fill="#94a3b8" fontSize="8" fontFamily="sans-serif" textAnchor="middle">
-            {config.name}
+            {config.name}{currentMa && currentMa > 0.1 ? ` (${currentMa}mA)` : ''}
           </text>
         </g>
       )}
@@ -295,3 +386,4 @@ export const CircuitComponentSvg: React.FC<CircuitComponentSvgProps> = ({
     </g>
   )
 }
+

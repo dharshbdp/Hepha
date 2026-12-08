@@ -15,7 +15,8 @@ interface GpioInspectorProps {
 
 export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => {
   const digitalPins = pins.filter((p) => !p.id.startsWith('A'))
-  const analogPins = pins.filter((p) => p.id.startsWith('A'))
+  const analogPins = pins.filter((p) => p.isAnalogCapable)
+  const maxAdc = board.getMaxAdcValue()
 
   return (
     <div className="sim-gpio-inspector">
@@ -27,7 +28,7 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
       <div className="sim-gpio-tables-container">
         {/* Digital Header & Table */}
         <div className="sim-table-section">
-          <div className="sim-section-label">DIGITAL REGISTERS (D0 - D13)</div>
+          <div className="sim-section-label">DIGITAL REGISTERS</div>
           <table className="sim-gpio-table">
             <thead>
               <tr>
@@ -50,14 +51,14 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
                   driverLabel = isPwm ? 'MCU PWM Timer' : 'MCU Output Latch'
                 } else if (hasExtInput) {
                   driverLabel = 'Virtual Component'
-                } else if (pin.mode === 'INPUT_PULLUP') {
+                } else if (pin.mode === 'INPUT_PULLUP' && pin.hasInternalPullup !== false) {
                   driverLabel = 'Internal Pull-up'
                 }
 
                 return (
                   <tr key={pin.id} className={`pin-row ${pin.mode.toLowerCase()}`}>
                     <td className="pin-id">
-                      <strong>D{pin.id}</strong>
+                      <strong>{pin.name}</strong>
                     </td>
                     <td>
                       <span className={`sim-mode-tag mode-${pin.mode.toLowerCase()}`}>
@@ -123,13 +124,15 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
 
         {/* Analog Table */}
         <div className="sim-table-section">
-          <div className="sim-section-label">ANALOG ADC REGISTERS (A0 - A5)</div>
+          <div className="sim-section-label">
+            ANALOG ADC REGISTERS ({board.capabilities.adcResolutionBits}-BIT)
+          </div>
           <table className="sim-gpio-table">
             <thead>
               <tr>
                 <th scope="col">PIN</th>
                 <th scope="col">MODE</th>
-                <th scope="col">RAW ADC (10-BIT)</th>
+                <th scope="col">RAW ADC ({maxAdc})</th>
                 <th scope="col">VOLTAGE</th>
                 <th scope="col">DRIVER</th>
                 <th scope="col">SPECIAL</th>
@@ -143,18 +146,18 @@ export const GpioInspector: React.FC<GpioInspectorProps> = ({ board, pins }) => 
                 return (
                   <tr key={pin.id} className="pin-row analog">
                     <td className="pin-id">
-                      <strong>{pin.id}</strong>
+                      <strong>{pin.name}</strong>
                     </td>
                     <td>
                       <span className="sim-mode-tag mode-input">ANALOG_IN</span>
                     </td>
                     <td>
                       <div className="sim-adc-meter">
-                        <span className="adc-num">{pin.analogValue} / 1023</span>
+                        <span className="adc-num">{pin.analogValue} / {maxAdc}</span>
                         <div className="adc-track">
                           <div
                             className="adc-fill"
-                            style={{ width: `${(pin.analogValue / 1023) * 100}%` }}
+                            style={{ width: `${(pin.analogValue / maxAdc) * 100}%` }}
                           />
                         </div>
                       </div>
